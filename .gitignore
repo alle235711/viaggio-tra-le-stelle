@@ -1,0 +1,14 @@
+node_modules
+dist
+dev-dist
+.env
+.env.local
+.firebase
+*.log
+firebase-debug.log
+firestore-debug.log
+coverage
+# lavorazione degli strumenti (sorgenti scaricati, intermedi): mai nel repository
+tools/.work/
+test-results/
+playwright-report/
