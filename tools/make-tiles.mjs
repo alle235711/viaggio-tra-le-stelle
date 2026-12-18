@@ -11,7 +11,7 @@
  * https://esawebb.org/images/weic2216b/ (vedi SOURCES.md). I tasselli generati, invece, sì.
  */
 import sharp from 'sharp';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [src, outDir, name = 'pilastri', q = '74', ts = '512'] = process.argv.slice(2);
@@ -21,6 +21,7 @@ if (!src || !outDir) {
 }
 mkdirSync(outDir, { recursive: true });
 rmSync(join(outDir, `${name}.dzi`), { force: true });
+rmSync(join(outDir, `${name}.xml`), { force: true });
 rmSync(join(outDir, `${name}_files`), { recursive: true, force: true });
 
 sharp.cache(false);
@@ -31,3 +32,6 @@ const info = await sharp(src, { limitInputPixels: false, sequentialRead: true })
   .tile({ size: Number(ts), overlap: 1, layout: 'dz', depth: undefined })
   .toFile(join(outDir, `${name}.dz`));
 console.log('fatto in', ((Date.now() - t0) / 1000).toFixed(0), 's', info);
+// Il descrittore si chiama .xml (la specifica DZI lo ammette): l'hosting degli artefatti risponde 415 a .dzi.
+renameSync(join(outDir, `${name}.dzi`), join(outDir, `${name}.xml`));
+rmSync(join(outDir, `${name}_files`, 'vips-properties.xml'), { force: true });

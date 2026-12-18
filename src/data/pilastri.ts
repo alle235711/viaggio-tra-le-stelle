@@ -18,7 +18,7 @@ export interface DotDef {
 }
 
 export interface PhotoDef {
-  /** DZI generato da tools/make-tiles.mjs */
+  /** Descrittore DZI generato da tools/make-tiles.mjs (estensione .xml: alcuni hosting rifiutano .dzi) */
   dziUrl: string;
   width: number;
   height: number;
@@ -34,7 +34,7 @@ const base = import.meta.env.BASE_URL;
 export const pilastri: PathDef = {
   id: 'pilastri',
   photo: {
-    dziUrl: `${base}tiles/pilastri.dzi`,
+    dziUrl: `${base}tiles/pilastri.xml`,
     width: 8423,
     height: 14589,
     home: { x0: 600, y0: 2300, x1: 8100, y1: 12200 },

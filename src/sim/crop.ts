@@ -16,7 +16,7 @@ export async function loadDziMeta(dziUrl: string): Promise<DziMeta> {
     overlap: Number(img.getAttribute('Overlap')),
     format: img.getAttribute('Format') ?? 'jpg',
     maxLevel: Math.ceil(Math.log2(Math.max(width, height))),
-    filesBase: dziUrl.replace(/\.dzi$/, '_files'),
+    filesBase: dziUrl.replace(/\.(dzi|xml)$/, '_files'),
   };
 }
 
