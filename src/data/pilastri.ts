@@ -61,7 +61,7 @@ export const pilastri: PathDef = {
         surfaceAtDot: 227,
         breakDist: [600, 270],
         lateral: { gain: 0.12, phi: 0.5, ramp: 0.4 },
-        pull: { from: 2.7, to: 4.5, extra: 260 },
+        pull: { from: 2.6, to: 4.6, extra: 820 },
         collapse: { from: 2.5, to: 4.7 },
         collapseYears: 100_000,
       },

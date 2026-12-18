@@ -16,7 +16,7 @@ Passi:
 Uscita public/depth/<id>.png, 1 texel = 2 px dell'immagine originale, canali:
    R = profilo di gonfiaggio p ∈ [0,1]     (z = A·p dentro la colonna)
    G = maschera morbida m ∈ [0,1]          (fuori dalla colonna: sfondo lontano, z = -B)
-   B = dettaglio ∈ [0,1], 0.5 = neutro
+   B = dettaglio ∈ [0,1], 0.5 = neutro (anche fuori dalla colonna)
 e public/depth/<id>.json con l'origine del ritaglio (px originali). Le quote A e B (in px
 immagine) NON sono nel PNG: sono nei dati del percorso, così si regolano senza rigenerare.
 
@@ -108,7 +108,7 @@ def main():
     luma = cv2.GaussianBlur(np.minimum(luma, 200.0), (0, 0), 6.0)
     mu = luma[mask].mean() if mask.any() else luma.mean()
     sd = luma[mask].std() + 1e-3 if mask.any() else 1.0
-    detail = np.clip(0.5 + 0.25 * (luma - mu) / sd, 0, 1) * mask
+    detail = np.where(mask, np.clip(0.5 + 0.25 * (luma - mu) / sd, 0, 1), 0.5)
 
     # ritaglio: CROP px originali centrati sul puntino, allineati alla griglia 2x della regione
     cx0 = int(round(a.cx - CROP / 2)); cy0 = int(round(a.cy - CROP / 2))
