@@ -122,6 +122,17 @@ describe.skipIf(!chromePath)('passaggio foto → 3D (pixel)', () => {
 });
 
 describe.skipIf(!chromePath)('avvio del volo', () => {
+  it('REGRESSIONE: il nucleo del puntino ha dimensione e colore visibili (OpenSeadragon impone display:block all\'overlay)', async () => {
+    const ctx = await browser!.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 3 });
+    const page = await ctx.newPage();
+    await page.goto(`${URL_}?test=1&tier=mid`);
+    await page.waitForFunction(() => (window as any).__dive?.viewer && (window as any).__dive.ready, null, { timeout: 60_000 });
+    const box = await page.locator('.dot__core').first().boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(8);
+    expect(box?.height).toBeGreaterThanOrEqual(8);
+    await ctx.close();
+  });
+
   it('REGRESSIONE: il tocco su un puntino avvia il volo e s avanza (senza pausa manuale)', async () => {
     const ctx = await browser!.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();

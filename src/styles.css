@@ -46,10 +46,11 @@ body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .scrub::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--amber); border: 0; }
 
 /* puntini sulle protostelle */
-.dot { width: 48px; height: 48px; display: grid; place-items: center; cursor: pointer; position: relative; touch-action: manipulation; transition: opacity 0.3s; }
+/* OpenSeadragon impone display:block e position sull'overlay: nucleo e anello si posizionano da soli, senza grid */
+.dot { width: 48px; height: 48px; cursor: pointer; position: relative; touch-action: manipulation; transition: opacity 0.3s; }
 .is-diving .dot { opacity: 0; pointer-events: none; }
-.dot__core { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px 2px rgba(232, 174, 92, 0.7); }
-.dot__ring { position: absolute; inset: 10px; border-radius: 50%; border: 1.5px solid var(--amber); animation: pulse 2.6s ease-out infinite; }
+.dot__core { position: absolute; left: 50%; top: 50%; display: block; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px 2px rgba(232, 174, 92, 0.7); }
+.dot__ring { position: absolute; display: block; inset: 10px; border-radius: 50%; border: 1.5px solid var(--amber); animation: pulse 2.6s ease-out infinite; }
 @keyframes pulse { 0% { transform: scale(0.45); opacity: 0.95; } 100% { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dot__ring { animation-duration: 5s; } .caption { animation: none; } }
 
