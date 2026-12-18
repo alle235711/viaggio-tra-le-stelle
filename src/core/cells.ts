@@ -32,12 +32,15 @@ export function leafSizeAt(dist: number, t: Tier): number {
   return Math.min(t.maxLeaf, t.minLeaf * 2 ** ring);
 }
 
-/** `cropSize` deve essere una potenza di 2; (dotX, dotY) in coordinate del ritaglio. */
-export function buildCells(cropSize: number, dotX: number, dotY: number, t: Tier): Cell[] {
+/**
+ * `cropSize` deve essere una potenza di 2; (dotX, dotY) in coordinate del ritaglio.
+ * `fine(x, y, size)`: se vera, la cellula scende fino a `minLeaf` (bordo della colonna).
+ */
+export function buildCells(cropSize: number, dotX: number, dotY: number, t: Tier, fine?: (x: number, y: number, s: number) => boolean): Cell[] {
   if ((cropSize & (cropSize - 1)) !== 0) throw new Error('cropSize deve essere una potenza di 2');
   const out: Cell[] = [];
   const visit = (x: number, y: number, s: number): void => {
-    const want = leafSizeAt(distToRect(dotX, dotY, x, y, s), t);
+    const want = fine?.(x, y, s) ? t.minLeaf : leafSizeAt(distToRect(dotX, dotY, x, y, s), t);
     if (s <= want || s <= t.minLeaf) { out.push({ x, y, size: s }); return; }
     const h = s / 2;
     visit(x, y, h); visit(x + h, y, h); visit(x, y + h, h); visit(x + h, y + h, h);
