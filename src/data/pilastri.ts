@@ -74,8 +74,8 @@ export const pilastri: PathDef = {
             { s: 3.3, half: 520 },
             { s: 4.1, half: 330 },
             { s: 4.9, half: 110 },
-            { s: 5.7, half: 30 },
-            { s: 6.5, half: 8 },
+            { s: 5.7, half: 16 },
+            { s: 6.5, half: 7 },
             { s: 7.3, half: 5 },
           ],
           stages: [

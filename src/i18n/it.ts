@@ -13,7 +13,7 @@ export const it = {
     morph: 'Ora vedi la nube da fuori, come una sfera di gas freddo: è una ricostruzione. Da qui le particelle obbediscono alla fisica.',
     // una frase per tappa fisica della simulazione (src/data/pilastri.ts, sim.stages)
     infall: 'Tutto attira tutto: è la stessa forza che vi tiene seduti sulla sabbia. Il gas cade verso il centro, partendo da dentro.',
-    spin: 'Cadendo, il gas gira sempre più veloce, come una pattinatrice che chiude le braccia: la nube si appiattisce.',
+    spin: 'Cadendo, il gas gira sempre più veloce, come una pattinatrice che chiude le braccia: attorno al centro nasce un disco.',
     disk: 'Attorno alla stella che nasce resta un disco: da lì verranno i pianeti. Il rosso è il getto, disegnato in modo schematico.',
   },
   dot: {
