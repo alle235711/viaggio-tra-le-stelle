@@ -126,8 +126,8 @@ Implementazione: `src/core/infall.ts` (riferimento in float64, con test in `src/
   per essere leggibile; con 0,003 è ≈ 100 UA. È una scelta di regia, non una misura.
 - **Nessun campo magnetico** (con i campi il disco cresce circa linearmente col tempo, non come t³), nessuna pressione né
   autogravità fra le particelle, nessun incrocio di gusci, disco senza viscosità (non si allarga e non drena sulla stella).
-- **La frazione di massa nel disco è sopravvalutata**: ≈ 35 % del totale contro pochi punti percento nei dischi
-  maturi, perché manca l'accrescimento viscoso dal disco alla stella. Il limite r_sink = 10 UA è un parametro numerico:
+- **La frazione di massa nel disco è sopravvalutata**: ≈ 35 % della massa del nucleo, contro valori molto più bassi nei dischi
+  maturi (cifra non verificata su una fonte: N), perché manca l'accrescimento viscoso dal disco alla stella. Il limite r_sink = 10 UA è un parametro numerico:
   produce un **foro** al centro del disco, riempito nell'immagine dal bagliore della protostella.
 - **Il tempo di rilassamento τ = 5000 anni è scelto**, non calcolato.
 - **La rotazione del disco è rallentata di un fattore 3000** (`ROT_SLOWDOWN`), altrimenti il disco compirebbe centinaia di giri
