@@ -11,20 +11,12 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
 import { chromium, type Browser } from 'playwright-core';
 import sharp from 'sharp';
+import { findChromium, GL_ARGS } from './support';
 
 const PORT = 4179;
 const URL_ = `http://127.0.0.1:${PORT}/`;
-/** Cerca un Chromium: variabile d'ambiente, poi la headless shell di Playwright, poi i browser di sistema. */
-function findChromium(): string | undefined {
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH ?? '/opt/pw-browsers';
-  const shells = existsSync(root)
-    ? readdirSync(root).filter((d) => d.startsWith('chromium_headless_shell-')).map((d) => `${root}/${d}/chrome-headless-shell-linux64/chrome-headless-shell`)
-    : [];
-  return [process.env.CHROMIUM_PATH, ...shells, `${root}/chromium`, '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].find((p) => p && existsSync(p));
-}
 const chromePath = findChromium();
 
 const VIEWS = [
@@ -50,7 +42,7 @@ beforeAll(async () => {
   await waitForServer();
   browser = await chromium.launch({
     executablePath: chromePath,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox'],
+    args: GL_ARGS,
   });
 });
 
