@@ -3,6 +3,7 @@
  * si aggiungeranno come altri oggetti di questo tipo, senza toccare il motore.
  */
 import type { DiveConfig } from '../core/dive';
+import { solarConfig } from './solar';
 
 export interface DotDef {
   id: string;
@@ -61,6 +62,34 @@ export const pilastri: PathDef = {
         surfaceAtDot: 227,
         breakDist: [600, 270],
         lateral: { gain: 0.12, phi: 0.5, ramp: 0.4 },
+        solar: {
+          to: 12.3,
+          years: 100_000_000,
+          ramp: 1,
+          config: solarConfig,
+          // le tappe e le didascalie sono ancorate ai tempi della letteratura (SOURCES.md, sezione 5)
+          stages: [
+            { from: 650_000, key: 'settle' },
+            { from: 1_200_000, key: 'ice' },
+            { from: 2_600_000, key: 'giants' },
+            { from: 4_000_000, key: 'gasgone' },
+            { from: 6_000_000, key: 'rocky' },
+            { from: 30_000_000, key: 'star' },
+            { from: 80_000_000, key: 'final' },
+          ],
+          frame: [
+            { s: 8.3, half: 4.6 },
+            { s: 12.3, half: 4.6 },
+          ],
+        },
+        // la riproduzione si ferma qui e aspetta un tocco; la prima (fine del collasso e del disco) chiude il capitolo 1
+        stops: [
+          { years: 600_000, key: 'planets' },
+          { years: 2_000_000, key: 'ice' },
+          { years: 5_000_000, key: 'gasgone' },
+          { years: 40_000_000, key: 'star' },
+          { years: 100_000_000, key: 'final' },
+        ],
         morph: { from: 2.5, to: 3.3 },
         sim: {
           from: 3.3,

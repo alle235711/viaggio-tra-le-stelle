@@ -118,8 +118,8 @@ describe('percorso di immersione: un solo parametro s', () => {
 
   it('ogni funzione dipende solo da s: si può scorrere in qualunque ordine (avanti e indietro)', () => {
     const d = makeDive(cfg, origin, views[1]);
-    fc.assert(fc.property(fc.array(fc.double({ min: 0, max: 7.3, noNaN: true }), { minLength: 2, maxLength: 30 }), (ss) => {
-      const snap = (s: number): string => JSON.stringify([d.viewportAt(s), d.cameraAt(s), d.breakAt(s), d.morphAt(s), d.yearsAt(s), d.stageAt(s), d.labelAt(s)]);
+    fc.assert(fc.property(fc.array(fc.double({ min: 0, max: 12.3, noNaN: true }), { minLength: 2, maxLength: 30 }), (ss) => {
+      const snap = (s: number): string => JSON.stringify([d.viewportAt(s), d.cameraAt(s), d.breakAt(s), d.morphAt(s), d.yearsAt(s), d.stageAt(s), d.labelAt(s), d.phaseAt(s)]);
       const first = ss.map(snap);
       const shuffled = [...ss].reverse().map(snap).reverse();
       expect(shuffled).toEqual(first);
@@ -132,10 +132,9 @@ describe('percorso di immersione: un solo parametro s', () => {
     expect(d.yearsAt(cfg.sim.from)).toBe(0);
     expect(d.yearsAt((cfg.sim.from + cfg.sim.to) / 2)).toBeCloseTo(cfg.sim.years / 2, 6);
     expect(d.yearsAt(cfg.sim.to)).toBeCloseTo(cfg.sim.years, 6);
-    expect(d.yearsAt(cfg.sim.to + 10)).toBeCloseTo(cfg.sim.years, 6);
     expect(d.stageAt(cfg.sim.from - 1e-9)).toBeNull();
     expect(d.stageAt(cfg.sim.from)).toBe('infall');
-    expect(d.stageAt(cfg.sim.to)).toBe('disk');
+    expect(d.stageAt(cfg.sim.to - 1e-9)).toBe('disk');
   });
 
   it('la transizione: 0 prima di morph.from, 1 da morph.to, monotona', () => {
@@ -167,10 +166,10 @@ describe('percorso di immersione: un solo parametro s', () => {
       let prev = d.halfExtentAt(cfg.morph.from) - 1e-6;
       for (let s = cfg.morph.from; s <= cfg.morph.to; s += 0.01) { const e = d.halfExtentAt(s); expect(e).toBeGreaterThanOrEqual(prev - 0.05); prev = e; }
       prev = Infinity;
-      for (let s = cfg.morph.to; s <= cfg.sim.to; s += 0.01) { const e = d.halfExtentAt(s); expect(e).toBeLessThanOrEqual(prev + 1e-9); prev = e; }
+      for (let s = cfg.morph.to; s <= d.sEnd; s += 0.01) { const e = d.halfExtentAt(s); expect(e).toBeLessThanOrEqual(prev + 1e-9); prev = e; }
     }
     // a ogni fotogramma chiave la porzione di mondo inquadrata è la stessa su ogni dispositivo
-    for (const k of cfg.sim.frame) for (const d of ds) expect(d.halfExtentAt(k.s)).toBeCloseTo(k.half, 6);
+    for (const k of [...cfg.sim.frame, ...cfg.solar!.frame]) for (const d of ds) expect(d.halfExtentAt(k.s)).toBeCloseTo(k.half, 6);
   });
 
   it('il mondo 3D non dipende dal dispositivo: stessa distanza al passaggio su ogni schermo', () => {
@@ -180,7 +179,7 @@ describe('percorso di immersione: un solo parametro s', () => {
 
   it('la parte 3D cade negli stessi s su ogni dispositivo (sincronizzazione del relatore)', () => {
     const ds = views.map((v) => makeDive(cfg, origin, v));
-    for (let s = cfg.s1; s <= cfg.sim.to; s += 0.1) {
+    for (let s = cfg.s1; s <= cfg.solar!.to; s += 0.1) {
       for (const d of ds.slice(1)) {
         if (s <= cfg.morph.from) expect(d.cameraZ(s)).toBeCloseTo(ds[0].cameraZ(s), 6);
         expect(d.breakAt(s)).toBeCloseTo(ds[0].breakAt(s), 9);
@@ -188,6 +187,77 @@ describe('percorso di immersione: un solo parametro s', () => {
         expect(d.yearsAt(s)).toBeCloseTo(ds[0].yearsAt(s), 6);
         expect(d.stageAt(s)).toBe(ds[0].stageAt(s));
       }
+    }
+  });
+});
+
+describe('capitolo 2: tempo logaritmico, tappe, etichette', () => {
+  const sol = cfg.solar!;
+  const d = makeDive(cfg, origin, views[0]);
+
+  it('il percorso finisce a solar.to con solar.years; il capitolo 1 è invariato', () => {
+    expect(d.sEnd).toBe(sol.to);
+    expect(d.yearsAt(sol.to)).toBeCloseTo(sol.years, 3);
+    expect(d.yearsAt(sol.to + 5)).toBeCloseTo(sol.years, 3);
+    expect(d.yearsAt(cfg.sim.to)).toBeCloseTo(cfg.sim.years, 6);
+  });
+  it('il tempo cresce in modo monotono, è logaritmico (C¹ in ln t) e la sua velocità è continua alla giunzione', () => {
+    let prev = -1;
+    for (let s = cfg.sim.from; s <= sol.to; s += 0.005) { const t = d.yearsAt(s); expect(t).toBeGreaterThanOrEqual(prev); prev = t; }
+    const h = 1e-5, lnT = (s: number) => Math.log(d.yearsAt(s));
+    const before = (lnT(cfg.sim.to) - lnT(cfg.sim.to - h)) / h, after = (lnT(cfg.sim.to + h) - lnT(cfg.sim.to)) / h;
+    expect(before).toBeCloseTo(1 / (cfg.sim.to - cfg.sim.from), 3); // d ln t / ds = 1/Δs alla fine del capitolo 1
+    expect(Math.abs(after - before)).toBeLessThan(5e-3);          // nessuno scatto nella velocità del tempo
+    // a regime la velocità è maggiore: il tempo ha davvero fretta
+    expect((lnT(sol.to - 1) - lnT(sol.to - 1 - h)) / h).toBeGreaterThan(2 * before);
+  });
+  it('sAtYears è l\'inversa di yearsAt', () => {
+    for (const t of [1e5, 6e5, 7e5, 2e6, 5e6, 4e7, 1e8]) expect(Math.abs(Math.log(d.yearsAt(d.sAtYears(t)) / t))).toBeLessThan(1e-9);
+    for (const t of [6e5, 2e6, 5e6, 4e7, 1e8]) expect(Math.abs(Math.log(d.yearsAt(d.sAtYears(t)) / t))).toBeLessThan(1e-9);
+  });
+  it('le tappe: ordinate, nell\'intervallo del capitolo 2, la prima chiude il capitolo 1 e l\'ultima è la fine', () => {
+    expect(d.stops.length).toBe(cfg.stops.length);
+    expect(d.stops[0].s).toBeCloseTo(cfg.sim.to, 9);
+    expect(d.stops[d.stops.length - 1].s).toBeCloseTo(sol.to, 6);
+    for (let k = 1; k < d.stops.length; k++) expect(d.stops[k].s).toBeGreaterThan(d.stops[k - 1].s);
+    expect(new Set(d.stops.map((x) => x.key)).size).toBe(d.stops.length);
+  });
+  it('nextStop: la prima tappa strettamente dopo s', () => {
+    expect(d.nextStop(0)!.s).toBeCloseTo(cfg.sim.to, 9);
+    expect(d.nextStop(cfg.sim.to)!.key).toBe(d.stops[1].key);
+    expect(d.nextStop(cfg.sim.to - 1e-3)!.s).toBeCloseTo(cfg.sim.to, 9);
+    expect(d.nextStop(sol.to)).toBeNull();
+  });
+  it('onestà: simulazione fisica solo fino a sim.to, poi modello schematico', () => {
+    expect(d.labelAt(cfg.sim.to)).toBe('simulation');
+    expect(d.labelAt(cfg.sim.to + 1e-6)).toBe('schematic');
+    expect(d.labelAt(sol.to)).toBe('schematic');
+    expect(d.phaseAt(cfg.sim.to)).toBe('sim');
+    expect(d.phaseAt(cfg.sim.to + 1e-6)).toBe('solar');
+  });
+  it('didascalie: una per tappa fisica, nell\'ordine del tempo, e coprono tutto il capitolo 2', () => {
+    const stages = [...cfg.sim.stages, ...sol.stages];
+    for (let k = 1; k < stages.length; k++) expect(stages[k].from).toBeGreaterThan(stages[k - 1].from);
+    expect(d.stageAt(cfg.sim.to + 0.5)).toBe('settle');
+    expect(d.stageAt(sol.to)).toBe('final');
+    // ogni tappa a tocco cade dentro la didascalia che ne parla
+    const at = (key: string) => d.stageAt(d.stops.find((x) => x.key === key)!.s);
+    expect(at('planets')).toBe('disk');
+    expect(at('ice')).toBe('ice');
+    expect(at('gasgone')).toBe('gasgone');
+    expect(at('star')).toBe('star');
+    expect(at('final')).toBe('final');
+  });
+  it('la camera nel capitolo 2 inquadra la stessa porzione su ogni schermo e non scatta', () => {
+    for (const v of views) {
+      const dv = makeDive(cfg, origin, v);
+      const h = 1e-5, e = cfg.sim.to;
+      const c0 = dv.cameraAt(e - h).pos, c1 = dv.cameraAt(e).pos, c2 = dv.cameraAt(e + h).pos;
+      for (let k = 0; k < 3; k++) {
+        const v1 = (c1[k] - c0[k]) / h, v2 = (c2[k] - c1[k]) / h;
+        expect(Math.abs(v2 - v1)).toBeLessThan(0.05);
+      }
+      expect(dv.halfExtentAt(sol.to)).toBeCloseTo(4.6, 6);
     }
   });
 });

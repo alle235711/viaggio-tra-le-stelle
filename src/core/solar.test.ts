@@ -98,7 +98,7 @@ describe('assegnazione delle particelle', () => {
   });
   it('i raggi di destinazione sono monotoni in r_c (l\'ordine non cambia), separatamente per gas e solidi', () => {
     for (const kinds of [[KIND.gas], [KIND.solidStay, KIND.solidPlanet]]) {
-      const idx = Array.from({ length: N }, (_, i) => i).filter((i) => kinds.includes(A.kind[i] as 0 | 1 | 2)).sort((x, y) => tr.rc[x] - tr.rc[y]);
+      const idx = Array.from({ length: N }, (_, i) => i).filter((i) => (kinds as number[]).includes(A.kind[i])).sort((x, y) => tr.rc[x] - tr.rc[y]);
       for (let k = 1; k < idx.length; k++) expect(A.lnRT[idx[k]]).toBeGreaterThanOrEqual(A.lnRT[idx[k - 1]] - 1e-6);
     }
   });
