@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from './cells';
-import { buildTracks, centralMassAt, collapseEnd, diskRadiusAt, G, keplerE, makeCore, sampleIc, soundSpeed, stateAt, type CoreParams, type State } from './infall';
+import { accretionRateAt, buildTracks, centralMassAt, collapseEnd, diskRadiusAt, G, keplerE, makeCore, rankByValue, sampleIc, soundSpeed, starMassAt, stateAt, type CoreParams, type State } from './infall';
 
 const P: CoreParams = { T: 10, mu: 2.33, R0: 12000, betaRot: 0.003, rSink: 10, tauSettle: 5000 };
 const core = makeCore(P);
@@ -141,5 +141,26 @@ describe('accrescimento e disco', () => {
     const first = ts.map((t) => ({ ...stateAt(tr, 1234, t, st()) }));
     const again = [...ts].reverse().map((t) => ({ ...stateAt(tr, 1234, t, st()) })).reverse();
     expect(again).toEqual(first);
+  });
+});
+
+describe('massa della stella e ranghi', () => {
+  const core = makeCore(P);
+  const tr = buildTracks(core, sampleIc(core, 6000, mulberry32(7)), mulberry32(8));
+  it('la massa della stella non decresce, parte da 0 e a fine collasso è la somma delle particelle accresciute', () => {
+    expect(starMassAt(tr, 0)).toBe(0);
+    let prev = 0;
+    for (let t = 0; t <= 7e5; t += 1e4) { const m = starMassAt(tr, t); expect(m).toBeGreaterThanOrEqual(prev); prev = m; }
+    const nAcc = tr.accreted.reduce((a, b) => a + b, 0);
+    expect(starMassAt(tr, 1e9)).toBeCloseTo(nAcc * tr.mp, 12);
+  });
+  it('il tasso medio di accrescimento è dell’ordine di quello di Shu (qualche 10⁻⁶ M☉/anno)', () => {
+    const r = accretionRateAt(tr, 2.5e5, 5e4);
+    expect(r).toBeGreaterThan(0.5 * core.mdot);
+    expect(r).toBeLessThan(2 * core.mdot);
+  });
+  it('rankByValue è una permutazione e rispetta l’ordine', () => {
+    const v = [3, 1, 2, 1, 5];
+    expect(Array.from(rankByValue(v))).toEqual([3, 0, 2, 1, 4]);
   });
 });

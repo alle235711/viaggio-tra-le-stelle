@@ -100,6 +100,8 @@ export interface Tracks {
   g: Float64Array;
   /** tempi di atterraggio ordinati (per la massa centrale) */
   sortedL: Float64Array;
+  /** tempi di atterraggio, ordinati, delle sole particelle accresciute sulla stella */
+  accL: Float64Array;
   /** massa di una particella, M☉ */
   mp: number;
 }
@@ -128,7 +130,7 @@ export function buildTracks(core: Core, ic: Ic, rnd: () => number): Tracks {
     tRel: new Float64Array(n), a: new Float64Array(n), e: new Float64Array(n), nMean: new Float64Array(n),
     tL: new Float64Array(n), p: new Float64Array(n), rc: new Float64Array(n), phiL: new Float64Array(n),
     omegaVis: new Float64Array(n), accreted: new Uint8Array(n), g: new Float64Array(n),
-    sortedL: new Float64Array(n), mp: core.M0 / n,
+    sortedL: new Float64Array(n), accL: new Float64Array(0), mp: core.M0 / n,
   };
   const jz = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -159,7 +161,19 @@ export function buildTracks(core: Core, ic: Ic, rnd: () => number): Tracks {
     const omegaK = Math.sqrt((G * Mc) / (t.rc[idx] ** 3));
     t.omegaVis[idx] = omegaK / ROT_SLOWDOWN;
   });
+  const acc: number[] = [];
+  for (let i = 0; i < n; i++) if (t.accreted[i]) acc.push(t.tL[i]);
+  t.accL = Float64Array.from(acc).sort();
   return t;
+}
+
+/** Posizione di ciascun elemento nell'ordinamento crescente (a parità, vince l'indice minore). */
+export function rankByValue(v: ArrayLike<number>): Uint32Array {
+  const n = v.length;
+  const order = Array.from({ length: n }, (_, i) => i).sort((x, y) => v[x] - v[y] || x - y);
+  const rank = new Uint32Array(n);
+  order.forEach((idx, r) => { rank[idx] = r; });
+  return rank;
 }
 
 /** Massa già caduta al centro (stella + disco) al tempo t, M☉. */
@@ -167,6 +181,21 @@ export function centralMassAt(tr: Tracks, t: number): number {
   let lo = 0, hi = tr.n;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (tr.sortedL[mid] <= t) lo = mid + 1; else hi = mid; }
   return lo * tr.mp;
+}
+
+const upperBound = (a: Float64Array, t: number): number => {
+  let lo = 0, hi = a.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (a[mid] <= t) lo = mid + 1; else hi = mid; }
+  return lo;
+};
+
+/** Massa della protostella (particelle accresciute) al tempo t, M☉. */
+export const starMassAt = (tr: Tracks, t: number): number => upperBound(tr.accL, t) * tr.mp;
+
+/** Tasso di accrescimento sulla stella mediato su una finestra [t−w, t+w] (M☉/anno). */
+export function accretionRateAt(tr: Tracks, t: number, w: number): number {
+  const a = Math.max(0, t - w), b = t + w;
+  return (starMassAt(tr, b) - starMassAt(tr, a)) / (b - a);
 }
 
 /** Raggio del disco al tempo t: il massimo di r_c fra le particelle già atterrate, UA. */
