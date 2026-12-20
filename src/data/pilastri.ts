@@ -61,9 +61,29 @@ export const pilastri: PathDef = {
         surfaceAtDot: 227,
         breakDist: [600, 270],
         lateral: { gain: 0.12, phi: 0.5, ramp: 0.4 },
-        pull: { from: 2.6, to: 4.6, extra: 820 },
-        collapse: { from: 2.5, to: 4.7 },
-        collapseYears: 100_000,
+        morph: { from: 2.5, to: 3.3 },
+        sim: {
+          from: 3.3,
+          to: 7.3,
+          years: 600_000,
+          // Nucleo denso a 10 K, 12 000 UA, rotazione lenta (β_rot = 0,003): vedi SOURCES.md, «Modello del collasso»
+          core: { T: 10, mu: 2.33, R0: 12_000, betaRot: 0.003, rSink: 10, tauSettle: 5000 },
+          coreRadius: 380,
+          // semi estensione inquadrata (px del mondo) per tappa: il nucleo intero → l'involucro che cade → il disco (~3 px = 100 UA)
+          frame: [
+            { s: 3.3, half: 520 },
+            { s: 4.1, half: 330 },
+            { s: 4.9, half: 110 },
+            { s: 5.7, half: 30 },
+            { s: 6.5, half: 8 },
+            { s: 7.3, half: 5 },
+          ],
+          stages: [
+            { from: 0, key: 'infall' },
+            { from: 160_000, key: 'spin' },
+            { from: 360_000, key: 'disk' },
+          ],
+        },
       },
     },
   ],
