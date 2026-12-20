@@ -79,6 +79,7 @@ varying float vComp;   // capitolo 2: 0 roccia … 1 ghiaccio
 varying float vKind;   // capitolo 2: 0 gas, 1 solido
 varying float vPh2;    // capitolo 2: quanto i colori Webb lasciano posto ai colori schematici
 varying vec3 vCol;     // capitolo 2: colore del pianeta
+varying vec3 vLight;   // capitolo 2: direzione della stella vista dal pianeta (spazio vista)
 
 ${simGlsl}
 ${solarGlsl}
@@ -126,10 +127,11 @@ void main() {
     vec3 P = uC + uRot * vec3(pl.x * cos(pl.y), pl.x * sin(pl.y), 0.0);
     vec4 mvC = viewMatrix * vec4(P, 1.0);
     float foc = (abs(uFocus.x - float(k)) < 0.5) ? uFocus.y : 0.0;
-    vec4 clip; billboard(P, pl.z * (1.0 + 2.2 * foc) * uInvF * max(-mvC.z, 0.01), clip);
+    vec4 clip; billboard(P, pl.z * (1.0 + 8.0 * foc) * uInvF * max(-mvC.z, 0.01), clip);
     vB = 1.0; vHeat = 0.0; vLod = 0.0;
     vFade = pl.w;
     vCol = uPlanetCol[k];
+    vLight = normalize((viewMatrix * vec4(uC, 1.0)).xyz - mvC.xyz);
     gl_Position = clip;
     return;
   }
@@ -155,7 +157,7 @@ void main() {
   if (uRole > 1.5) {
     // bagliore della protostella: cartellone additivo di dimensione fissa sullo schermo, cresce con la massa
     vec4 mvC = viewMatrix * vec4(uC, 1.0);
-    float px = mix(6.0, 96.0, sqrt(clamp(uStar, 0.0, 1.0))) * uGlow * (1.0 + 2.2 * (abs(uFocus.x - 8.0) < 0.5 ? uFocus.y : 0.0));
+    float px = mix(6.0, 96.0, sqrt(clamp(uStar, 0.0, 1.0))) * uGlow * (1.0 + 3.5 * (abs(uFocus.x - 8.0) < 0.5 ? uFocus.y : 0.0));
     vB = 0.0; vFade = 1.0; vHeat = 0.0; vLod = 0.0;
     vec4 clip; billboard(uC, px * uInvF * max(-mvC.z, 0.01), clip);
     gl_Position = clip;
@@ -252,6 +254,7 @@ varying float vComp;
 varying float vKind;
 varying float vPh2;
 varying vec3 vCol;
+varying vec3 vLight;
 
 void main() {
   if (uRole > 4.5) {
@@ -265,8 +268,10 @@ void main() {
     vec2 p = vLocal * 2.0 - 1.0;
     float d = length(p);
     float disc = 1.0 - smoothstep(0.8, 1.0, d);
-    float shade = 0.4 + 0.7 * sqrt(max(0.0, 1.0 - d * d));
-    float halo = exp(-d * d * 2.2) * 0.22;
+    // ombreggiatura da sfera illuminata dalla stella (fasi): la normale è (x, y, z) dello schermo, la luce viene dal centro del sistema
+    vec3 n = vec3(p.x, p.y, sqrt(max(0.0, 1.0 - d * d)));
+    float shade = 0.3 + 0.95 * max(0.0, dot(n, normalize(vLight)));
+    float halo = exp(-d * d * 2.2) * 0.2;
     gl_FragColor = vec4((vCol * shade * disc + vCol * halo * (1.0 - disc)) * vFade, clamp(disc + halo, 0.0, 1.0) * vFade);
     return;
   }

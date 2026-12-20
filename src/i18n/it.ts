@@ -41,6 +41,7 @@ export const it = {
   ui: {
     play: 'Avvia',
     pause: 'Pausa',
+    replay: 'Rivedi',
     back: 'Torna alla foto',
     scrub: 'Posizione nel viaggio',
     elapsed: 'Tempo trascorso',

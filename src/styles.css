@@ -94,3 +94,5 @@ body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .clip__credit a { color: var(--ink); }
 .clip__note { font-size: 12px; opacity: 0.8; }
 @media (prefers-reduced-motion: reduce) { .cta { animation: none; } .panel { animation: none; } }
+
+.is-focus .hud--top .btn--ghost { visibility: hidden; }

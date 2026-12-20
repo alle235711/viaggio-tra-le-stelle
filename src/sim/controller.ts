@@ -210,7 +210,11 @@ export class DiveController {
   toggle(): void {
     if (!this.dive) return;
     if (this.dir !== 0) this.pause();
-    else this.play(this.s >= this.dive.sEnd - 1e-6 ? -1 : 1);
+    else if (this.s >= this.dive.sEnd - 1e-6) {
+      // a fine percorso «Rivedi» riporta alla prima tappa (inizio del capitolo dei pianeti), in pausa
+      this.focusIndex = null;
+      this.setS(this.dive.stops[0]?.s ?? this.dive.sStart);
+    } else this.play(1);
   }
   /** «Torna alla foto»: riavvolge fino all'inquadratura di partenza. */
   rewind(): void { if (this.dive) this.play(-1); }

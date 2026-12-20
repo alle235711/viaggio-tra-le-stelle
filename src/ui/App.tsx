@@ -146,7 +146,7 @@ export function App() {
                   <i key={s} className="tick" style={{ left: `${((s - f.sStart) / (f.sEnd - f.sStart)) * 100}%` }} aria-hidden="true" />
                 ))}
               </div>
-              <button className="btn btn--accent" onClick={() => ctrl.current?.toggle()}>{f.playing ? t.ui.pause : t.ui.play}</button>
+              <button className="btn btn--accent" onClick={() => ctrl.current?.toggle()}>{f.playing ? t.ui.pause : f.s >= f.sEnd - 1e-6 ? t.ui.replay : t.ui.play}</button>
             </div>
           )}
           {err && <p className="err">{err}</p>}

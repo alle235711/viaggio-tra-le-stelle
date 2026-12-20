@@ -86,6 +86,14 @@ describe.skipIf(!chromePath)('tappe a tocco e corpi cliccabili', () => {
       await page.waitForSelector('.panel', { state: 'detached' });
       await page.waitForSelector('.hit', { timeout: 30_000 });
 
+      // 4b. a fine percorso il pulsante dice «Rivedi» e riporta alla prima tappa (non rimbobina fino alla foto)
+      expect(await page.locator('.player .btn--accent').textContent()).toBe('Rivedi');
+      await page.locator('.player .btn--accent').click();
+      await page.waitForSelector('.cta', { timeout: 10_000 });
+      expect(await sNow()).toBeCloseTo(stops[0].s, 6);
+      await page.evaluate((s) => (window as any).__dive.setS(s), stops[stops.length - 1].s);
+      await page.waitForSelector('.hit', { timeout: 30_000 });
+
       // 5. il Sole: due filmati
       await page.getByRole('button', { name: 'Il Sole' }).click();
       await page.waitForSelector('.panel', { timeout: 30_000 });
