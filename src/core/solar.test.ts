@@ -115,10 +115,10 @@ describe('assegnazione delle particelle', () => {
       }
     }
   });
-  it('il profilo è Σ ∝ r^-3/2: la frazione dentro r va come √r − √rMin', () => {
-    const r = Array.from({ length: 200 }, (_, k) => targetRadius(cfg, (k + 0.5) / 200));
+  it('i granelli sono uniformi in ln r: la frazione dentro r va come ln(r/rMin)/ln(rMax/rMin)', () => {
+    const r = Array.from({ length: 400 }, (_, k) => targetRadius(cfg, (k + 0.5) / 400));
     const fracIn3 = r.filter((x) => x < 3).length / r.length;
-    expect(fracIn3).toBeCloseTo((Math.sqrt(3) - Math.sqrt(cfg.rMin)) / (Math.sqrt(cfg.rMax) - Math.sqrt(cfg.rMin)), 2);
+    expect(fracIn3).toBeCloseTo(Math.log(3 / cfg.rMin) / Math.log(cfg.rMax / cfg.rMin), 2);
   });
   it('la frazione assorbita da ogni pianeta al tempo t coincide con la sua crescita M(t)/Mf', () => {
     // statistica: serve un campione grande per pianeta, quindi si usa un campione dedicato e molto numeroso

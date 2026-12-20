@@ -104,11 +104,13 @@ export const spinRate = (cfg: SolarConfig, r: number): number => cfg.spin.kappa 
 export const spinPhase = (cfg: SolarConfig, lt: number): number =>
   cfg.spin.floor * lt + (1 - cfg.spin.floor) * cfg.spin.tau * (1 - Math.exp(-lt / cfg.spin.tau));
 
-/** Raggio di destinazione per il rango u ∈ (0,1): densità superficiale ∝ r^−3/2 (come la nebulosa solare «a massa minima»). */
+/**
+ * Raggio di destinazione per il rango u ∈ (0,1): uniforme in ln r (stesso numero di granelli per ogni intervallo logaritmico).
+ * I granelli sono MARCATORI, non massa: con la scala logaritmica del disegno questa scelta dà una densità leggibile
+ * anche vicino alla stella (un profilo Σ ∝ r^−3/2 lascerebbe vuoto il Sistema Solare interno nel disegno).
+ */
 export function targetRadius(cfg: SolarConfig, u: number): number {
-  const a = Math.sqrt(cfg.rMin), b = Math.sqrt(cfg.rMax);
-  const x = a + u * (b - a);
-  return x * x;
+  return cfg.rMin * Math.pow(cfg.rMax / cfg.rMin, u);
 }
 
 export const zoneOf = (cfg: SolarConfig, r: number): number => cfg.planets.findIndex((p) => r >= p.zone[0] && r < p.zone[1]);
@@ -226,7 +228,7 @@ export interface PlanetState {
 }
 
 /** Diametro disegnato (px CSS) di un pianeta di massa m (masse terrestri): logaritmico, per leggere sia Mercurio sia Giove. */
-export const planetPx = (m: number): number => 2.6 + (6.5 * Math.log10(1 + m)) / 2.5;
+export const planetPx = (m: number): number => 4 + (8 * Math.log10(1 + m)) / 2.5;
 
 export function planetState(cfg: SolarConfig, p: PlanetDef, growth: Growth, t1: number, t: number, pxPerAU: number): PlanetState {
   const tt = Math.max(t, t1), lt = Math.log(tt / t1);
