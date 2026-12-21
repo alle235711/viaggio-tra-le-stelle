@@ -51,9 +51,10 @@ export const it = {
     toSystem: 'Torna al sistema',
     video: 'Filmato',
     artist: 'Illustrazione d’artista, non una simulazione scientifica',
+    simulation: 'Visualizzazione di una simulazione al computer, non una ripresa',
     textEn: 'I testi nel filmato sono in inglese',
-    source: 'Originale (ESO)',
-    recoded: 'Filmato ricodificato da noi: compresso, senza audio. Licenza CC BY 4.0.',
+    source: 'Originale',
+    recoded: 'Filmato ricodificato da noi: compresso, senza audio.',
     credit: 'Crediti',
   },
   credits: {
@@ -82,6 +83,7 @@ export const it = {
     eso1337a: { title: 'La vita di una stella come il Sole', text: 'Dalla nascita alla fine: l’animazione mostra l’età in miliardi di anni.' },
     eso1919c: { title: 'Il Sole diventa una gigante rossa', text: 'Fra qualche miliardo di anni il Sole si gonfierà. Un’animazione d’artista.' },
     eso1626c: { title: 'Un disco vero con la linea della neve', text: 'Il disco attorno a V883 Orionis, una stella giovane in cui ALMA ha osservato la linea della neve dell’acqua: oltre quel confine l’acqua è ghiaccio.' },
+    moonImpact: { title: 'Un impatto gigante, al computer', text: 'Un corpo grande come Marte che colpisce la giovane Terra: i frammenti lanciati in orbita possono dare origine alla Luna. È una delle ipotesi; nel filmato viene cerchiato un grumo di materiale in orbita.' },
     cs0025e: { title: 'Come nasce un pianeta', text: 'Un’impressione d’artista di un pianeta che si forma nel disco di una stella giovane.' },
   },
 } as const;

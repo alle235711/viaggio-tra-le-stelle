@@ -78,10 +78,18 @@ describe.skipIf(!chromePath)('tappe a tocco e corpi cliccabili', () => {
       await page.waitForSelector('.panel', { timeout: 30_000 });
       expect(await page.locator('.panel__title').textContent()).toBe('La Terra');
       expect(await page.locator('.panel__text').textContent()).toMatch(/Luna/);
-      const src = await page.locator('.panel video source').getAttribute('src');
-      const resp = await page.request.get(new URL(src!, url).toString());
-      expect(resp.status()).toBe(200);
-      expect(resp.headers()['content-type']).toMatch(/video\/mp4/);
+      // due filmati: la visualizzazione della simulazione NASA (distinta dall'illustrazione d'artista ESO) e il pianeta generico
+      expect(await page.locator('.panel video').count()).toBe(2);
+      const badges = await page.locator('.panel .clip__badge').allTextContents();
+      expect(badges[0]).toMatch(/simulazione al computer, non una ripresa/);
+      expect(badges[1]).toMatch(/non una simulazione scientifica/);
+      expect(await page.locator('.panel .clip__credit').first().textContent()).toContain('NASA (Ames Research Center)');
+      expect(await page.locator('.panel .clip__credit a').first().getAttribute('href')).toBe('https://science.nasa.gov/moon/formation/');
+      for (const src of await page.locator('.panel video source').evaluateAll((e) => e.map((x) => x.getAttribute('src')))) {
+        const resp = await page.request.get(new URL(src!, url).toString());
+        expect(resp.status()).toBe(200);
+        expect(resp.headers()['content-type']).toMatch(/video\/mp4/);
+      }
       await page.keyboard.press('Escape');
       await page.waitForSelector('.panel', { state: 'detached' });
       await page.waitForSelector('.hit', { timeout: 30_000 });

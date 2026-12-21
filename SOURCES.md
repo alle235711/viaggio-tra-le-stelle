@@ -206,8 +206,9 @@ matematica nello shader, confrontata da `e2e/solargpu.test.ts`: scarto massimo d
 
 ## 6. Filmati nei pannelli (Sole e pianeti)
 
-Tutti dall'archivio ESO, **animazioni o impressioni d'artista, non simulazioni scientifiche**: il pannello lo scrive su ogni filmato.
-Licenza: ESO pubblica immagini, filmati e testi sotto **CC BY 4.0** salvo diversa indicazione
+Quattro filmati dall'archivio ESO, **animazioni o impressioni d'artista, non simulazioni scientifiche**: il pannello lo scrive su ogni filmato.
+Uno dalla NASA, una **visualizzazione di una simulazione numerica** dell'impatto che forma la Luna: il pannello lo distingue («Visualizzazione di una
+simulazione al computer, non una ripresa»). Per ESO la licenza è: ESO pubblica immagini, filmati e testi sotto **CC BY 4.0** salvo diversa indicazione
 (<https://www.eso.org/public/outreach/copyright/>, letta durante lo sviluppo); i crediti vanno riportati con le parole esatte e i link
 attivi (nel pannello: «Crediti: …» e «Originale (ESO)»); le modifiche vanno indicate.
 
@@ -217,21 +218,35 @@ attivi (nel pannello: «Crediti: …» e «Originale (ESO)»); le modifiche vann
 | `eso1919c.mp4` | *Artist's animation of the Sun becoming a red giant* | ESA/Hubble (M. Kornmesser & L. L. Christensen) | <https://www.eso.org/public/videos/eso1919c/> | 40 s | Sole |
 | `eso1626c.mp4` | *The protoplanetary disc around V883 Orionis (artist's impression)* | ALMA (ESO/NAOJ/NRAO)/L. Cieza/M. Kornmesser | <https://www.eso.org/public/videos/eso1626c/> | 30 s | tappa della linea del ghiaccio (2 Myr) |
 | `cs0025e.mp4` | *Artist's impression of a planet forming* | ESO/M.Kornmesser | <https://www.eso.org/public/videos/cs0025e/> | 18 s | tutti i pianeti |
+| `moon-impact.mp4` | *Animation of visualization of the formation of the Moon* (testo alternativo della pagina; file `moon-formation-ames-visualization-for-homepage.mp4`, 1280 × 720, 13 s) | «NASA (Ames Research Center)» (nostra formulazione prudente: la pagina **non riporta** un credito per questo file) | <https://science.nasa.gov/moon/formation/> | 13 s | Terra (primo filmato) |
+
+**Filmato NASA `moon-impact.mp4`: stato N (non verificato) su due punti, da chiudere prima di pubblicare.**
+1. *Licenza e credito.* Il file è su `science.nasa.gov` (scaricato da `…/wp-content/uploads/2023/06/moon-formation-ames-visualization-for-homepage.mp4`,
+   sha256 dell'originale `39ba0ca4…ef8ce`, 10,3 MB), ma la pagina lo usa come sfondo senza didascalia, credito o licenza. La politica d'uso dei
+   media NASA sta su `www.nasa.gov/nasa-brand-center/`, host non consentito: **non letta**. Che la visualizzazione sia opera di NASA con la Durham
+   University (J. Kegerreis) lo dice la stessa pagina per il filmato YouTube «New Supercomputer Simulation Sheds Light on Moon's Origin»
+   («A new NASA and Durham University simulation… the Moon may have formed in a matter of hours») e una ricerca web lo associa al codice
+   ARC-20221004-AAV3443 della libreria NASA; **che il file di sfondo sia lo stesso lavoro non è dimostrato**. Finché non lo è, il credito
+   mostrato è solo «NASA (Ames Research Center)», senza licenza, e il materiale di terzi (Durham) potrebbe richiedere un'attribuzione diversa.
+2. *Cosa mostra.* Un impatto fra un corpo e la Terra con grumi lanciati in orbita, uno cerchiato nell'ultimo tratto. La pagina NASA dice che
+   le teorie sulla formazione della Luna sono diverse («There are several theories»): il pannello lo scrive («È una delle ipotesi») e non
+   dichiara il parametro dell'impatto (massa, angolo, velocità), che la pagina non fornisce per questo file.
 
 **Modifiche fatte da noi** (dichiarate nel pannello): ricodifica H.264 640 × 360, CRF 30, **audio rimosso** (la colonna sonora è un
-materiale a parte con la propria attribuzione), nessun ritocco delle immagini. Peso totale ≈ 1,6 MB, caricati solo quando
+materiale a parte con la propria attribuzione), nessun ritocco delle immagini. Peso totale ≈ 1,9 MB (1,6 MB ESO + 0,26 MB NASA), caricati solo quando
 si apre il pannello (`preload="none"`); entrano nella cache offline solo con «Prepara per l'offline» (da fare, sezione 7).
 
 **Non trovato / scartato.** Non esiste su ESO un filmato dell'impatto che forma la Luna né della formazione della Terra: per la Terra
-il pannello mostra il testo e il filmato generico di un pianeta che si forma. Un filmato **basato su dati** (il disco protoplanetario
+il pannello mostra prima la visualizzazione NASA dell'impatto, poi il filmato generico ESO di un pianeta che si forma. Un filmato **basato su dati** (il disco protoplanetario
 di Hubert Klahr, MPIA, in formato fulldome, <https://www.eso.org/public/videos/protoplanetary_klahr/>) pesa 133 MB, ha un credito di terzi
-(LWL-Planetarium Münster/Northdocks/Hubert Klahr/MPIA) di cui non è stata verificata la licenza: **scartato**. La simulazione NASA Ames/Durham
-dell'impatto lunare esiste (pagina nasa.gov, non raggiungibile dall'ambiente di sviluppo): da inserire se la si scarica a mano in
-`public/media/` o se l'host viene consentito.
+(LWL-Planetarium Münster/Northdocks/Hubert Klahr/MPIA) di cui non è stata verificata la licenza: **scartato**. Il video completo NASA/Durham
+(YouTube, 1 min 51 s) e il file della libreria NASA (`images-assets.nasa.gov`, risponde AccessDenied senza la ricerca su `images-api.nasa.gov`,
+host non consentito) non sono stati usati.
 
 ## 7. Da fare
 
 - Verificare su una fonte semiassi e masse dei pianeti e le curve di Mercurio, Venere, Saturno, Urano e Nettuno (N sopra).
-- Filmato dell'impatto che forma la Luna (vedi sezione 6) e, se si trova una licenza adatta, un filmato basato su dati per il disco.
+- Chiudere lo stato N del filmato NASA (sezione 6): leggere la politica d'uso NASA, confermare credito e licenza (e l'attribuzione a Durham/J. Kegerreis); se non si conferma, toglierlo da `bodyMedia.earth`.
+- Se si trova una licenza adatta, un filmato basato su dati per il disco protoplanetario.
 - «Prepara per l'offline»: precaricare nella cache anche i filmati.
 - Aggiungere qui ogni immagine nuova (Orione, Granchio, ecc.) con credito e licenza prima di pubblicarla.

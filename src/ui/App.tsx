@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatYears } from '../core/timeline';
-import { bodyMedia, media, stopMedia, type BodyId, type MediaId } from '../data/bodies';
+import { bodyMedia, media, stopMedia, type BodyId, type MediaDef, type MediaId } from '../data/bodies';
 import { pilastri } from '../data/pilastri';
 import { t } from '../i18n';
 import { DiveController, detectTier, type Frame } from '../sim/controller';
@@ -12,7 +12,7 @@ const initial: Frame = {
 
 /** Un filmato con tutto ciò che serve per usarlo onestamente: tipo, crediti, licenza, modifica, originale. */
 function Clip({ id }: { id: MediaId }) {
-  const m = media[id];
+  const m: MediaDef = media[id];
   const txt = t.media[id];
   return (
     <figure className="clip">
@@ -22,10 +22,10 @@ function Clip({ id }: { id: MediaId }) {
       <figcaption>
         <strong className="clip__title">{txt.title}</strong>
         <span className="clip__text">{txt.text}</span>
-        <span className="clip__badge">{t.ui.artist}</span>
+        <span className="clip__badge">{m.kind === 'simulation' ? t.ui.simulation : t.ui.artist}</span>
         {m.textEn && <span className="clip__note">{t.ui.textEn}</span>}
         <span className="clip__credit">
-          {t.ui.credit}: {m.credit} · {m.licence} · <a href={m.page} target="_blank" rel="noopener noreferrer">{t.ui.source}</a>
+          {t.ui.credit}: {m.credit}{m.licence ? ` · ${m.licence}` : ''} · <a href={m.page} target="_blank" rel="noopener noreferrer">{t.ui.source} ({m.provider})</a>
         </span>
         <span className="clip__note">{t.ui.recoded}</span>
       </figcaption>
