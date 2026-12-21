@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { formatYears } from '../core/timeline';
-import { bodyMedia, media, stopMedia, type BodyId, type MediaDef, type MediaId } from '../data/bodies';
+import { bodyMedia, media, photos, stopMedia, type BodyId, type MediaDef, type MediaId, type PhotoDef } from '../data/bodies';
 import { pilastri } from '../data/pilastri';
 import { t } from '../i18n';
 import { DiveController, detectTier, type Frame } from '../sim/controller';
 
 const initial: Frame = {
   s: 0, sStart: 0, sEnd: 1, phase: 'photo', label: 'photo', years: 0, stage: null, mode: 'explore', playing: false, ready: false, dotId: null,
-  stopsS: [], atStop: null, anchors: [], focus: null,
+  stopsS: [], atStop: null, anchors: [], focus: null, orbit: { enabled: false, rotated: false },
+};
+
+/** Etichetta onesta per tipo di filmato: che cosa si sta guardando. */
+const kindLabel: Record<MediaDef['kind'], string> = {
+  artist: t.ui.artist, simulation: t.ui.simulation, data: t.ui.data, observation: t.ui.observation,
 };
 
 /** Un filmato con tutto ciò che serve per usarlo onestamente: tipo, crediti, licenza, modifica, originale. */
@@ -22,7 +28,7 @@ function Clip({ id }: { id: MediaId }) {
       <figcaption>
         <strong className="clip__title">{txt.title}</strong>
         <span className="clip__text">{txt.text}</span>
-        <span className="clip__badge">{m.kind === 'simulation' ? t.ui.simulation : t.ui.artist}</span>
+        <span className={`clip__badge clip__badge--${m.kind}`}>{kindLabel[m.kind]}</span>
         {m.textEn && <span className="clip__note">{t.ui.textEn}</span>}
         <span className="clip__credit">
           {t.ui.credit}: {m.credit}{m.licence ? ` · ${m.licence}` : ''} · <a href={m.page} target="_blank" rel="noopener noreferrer">{t.ui.source} ({m.provider})</a>
@@ -33,19 +39,72 @@ function Clip({ id }: { id: MediaId }) {
   );
 }
 
-interface PanelProps { title: string; text?: string; clips: readonly MediaId[]; onClose: () => void; closeLabel: string }
-function Panel({ title, text, clips, onClose, closeLabel }: PanelProps) {
+/** La fotografia del corpo: strumento, data, credito, licenza e originale sempre accanto all'immagine. */
+function Photo({ id, onOpen }: { id: BodyId; onOpen: () => void }) {
+  const p: PhotoDef = photos[id];
+  const txt = t.photos[id];
+  return (
+    <figure className="photo">
+      <button className="photo__open" onClick={onOpen} aria-label={`${t.ui.photoOpen}: ${t.bodies[id].name}`}>
+        <img className="photo__img" src={p.src} width={p.width} height={p.height} alt={txt.alt} decoding="async" />
+        <span className="photo__zoom" aria-hidden="true">+</span>
+      </button>
+      <figcaption>
+        <span className={`clip__badge clip__badge--${p.kind}`}>{txt.badge}</span>
+        <span className="clip__text">{txt.note}</span>
+        {p.textEn && <span className="clip__note">{t.ui.textEnPhoto}</span>}
+        <PhotoCredit p={p} />
+      </figcaption>
+    </figure>
+  );
+}
+
+function PhotoCredit({ p }: { p: PhotoDef }) {
+  return (
+    <>
+      <span className="clip__credit">
+        {t.ui.credit}: {p.credit}{p.licence ? ` · ${p.licence}` : ''} · <a href={p.page} target="_blank" rel="noopener noreferrer">{t.ui.source}</a>
+      </span>
+      <span className="clip__note">{p.cropped ? t.ui.photoCropped : t.ui.photoResized}</span>
+    </>
+  );
+}
+
+/** Fotografia a schermo intero: un tocco (o Esc) la chiude. */
+function Lightbox({ id, onClose }: { id: BodyId; onClose: () => void }) {
+  const p: PhotoDef = photos[id];
+  const txt = t.photos[id];
+  // in un portale: il pannello ha animazioni e scorrimento che altrimenti ritaglierebbero l'overlay
+  return createPortal(
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={t.bodies[id].name} onClick={onClose}>
+      <img className="lightbox__img" src={p.src} alt={txt.alt} />
+      <div className="lightbox__cap" onClick={(e) => e.stopPropagation()}>
+        <span className={`clip__badge clip__badge--${p.kind}`}>{txt.badge}</span>
+        <PhotoCredit p={p} />
+        <button className="btn btn--accent" onClick={onClose} autoFocus>{t.ui.photoClose}</button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+interface PanelProps { title: string; text?: string; photo?: BodyId; clips: readonly MediaId[]; onClose: () => void; closeLabel: string }
+function Panel({ title, text, photo, clips, onClose, closeLabel }: PanelProps) {
+  const [big, setBig] = useState(false);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    // Esc chiude prima la fotografia a schermo intero, poi il pannello
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') (big ? setBig(false) : onClose()); };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
-  }, [onClose]);
+  }, [onClose, big]);
   return (
     <aside className="panel" role="dialog" aria-label={title}>
       <h2 className="panel__title">{title}</h2>
+      {photo && <Photo id={photo} onOpen={() => setBig(true)} />}
       {text && <p className="panel__text">{text}</p>}
       {clips.map((id) => <Clip key={id} id={id} />)}
       <button className="btn btn--accent panel__close" onClick={onClose}>{closeLabel}</button>
+      {photo && big && <Lightbox id={photo} onClose={() => setBig(false)} />}
     </aside>
   );
 }
@@ -83,7 +142,7 @@ export function App() {
   const closeFocus = () => ctrl.current?.focusBody(null);
 
   return (
-    <div className={`app${diving ? ' is-diving' : ''}${f.focus ? ' is-focus' : ''}`}>
+    <div className={`app${diving ? ' is-diving' : ''}${f.focus ? ' is-focus' : ''}${f.orbit.enabled ? ' is-orbit' : ''}`}>
       <div className="stage" ref={host} />
 
       {/* segnaposto della linea del ghiaccio e bottoni invisibili sui corpi (solo a fine percorso) */}
@@ -102,6 +161,10 @@ export function App() {
           />
         );
       })}
+
+      {f.orbit.rotated && (
+        <button className="btn reset" onClick={() => ctrl.current?.resetOrbit()} title={t.ui.resetViewHint}>{t.ui.resetView}</button>
+      )}
 
       <header className="hud hud--top">
         <div className={`tag ${photo ? 'tag--photo' : 'tag--model'}`} role="status" data-label={f.label}>
@@ -153,7 +216,7 @@ export function App() {
         </footer>
       )}
 
-      {focusBody && <Panel title={t.bodies[focusBody].name} text={t.bodies[focusBody].text} clips={bodyMedia[focusBody]} onClose={closeFocus} closeLabel={t.ui.toSystem} />}
+      {focusBody && <Panel key={focusBody} title={t.bodies[focusBody].name} text={t.bodies[focusBody].text} photo={focusBody} clips={bodyMedia[focusBody]} onClose={closeFocus} closeLabel={t.ui.toSystem} />}
       {stopClip && <Panel title={t.media[stopClip].title} clips={[stopClip]} onClose={() => setStopClip(null)} closeLabel={t.ui.close} />}
 
       {info && (
@@ -164,6 +227,7 @@ export function App() {
             <p>{t.credits.shape}</p>
             <p>{t.credits.sim}</p>
             <p>{t.credits.solar}</p>
+            <p>{t.credits.bodies}</p>
             <button className="btn" onClick={() => setInfo(false)}>{t.ui.close}</button>
           </div>
         </div>
