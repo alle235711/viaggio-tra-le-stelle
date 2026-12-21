@@ -4,7 +4,7 @@ import { pilastri } from '../data/pilastri';
 import { t } from '../i18n';
 import { DiveController, detectTier, type Frame } from '../sim/controller';
 
-const initial: Frame = { s: 0, sStart: 0, sEnd: 1, phase: 'photo', label: 'photo', years: 0, tau: 0, mode: 'explore', playing: false, ready: false, dotId: null };
+const initial: Frame = { s: 0, sStart: 0, sEnd: 1, phase: 'photo', label: 'photo', years: 0, stage: null, mode: 'explore', playing: false, ready: false, dotId: null };
 
 export function App() {
   const host = useRef<HTMLDivElement>(null);
@@ -25,6 +25,7 @@ export function App() {
   const caption =
     !diving ? t.captions.photo
     : f.phase === 'photo' ? t.dot.testaPilastro
+    : f.phase === 'sim' ? t.captions[f.stage ?? 'infall']
     : t.captions[f.phase];
   const photo = f.label === 'photo';
 
@@ -41,8 +42,8 @@ export function App() {
       </header>
 
       <footer className="hud hud--bottom">
-        <p className="caption" key={diving ? f.phase : 'explore'}>{caption}</p>
-        {f.phase === 'collapse' && diving && (
+        <p className="caption" key={diving ? (f.phase === 'sim' ? (f.stage ?? 'infall') : f.phase) : 'explore'}>{caption}</p>
+        {f.phase === 'sim' && diving && (
           <p className="clock" aria-live="off">
             <span className="clock__k">{t.ui.elapsed}</span> <span className="clock__v">{formatYears(f.years)}</span>
           </p>
@@ -72,6 +73,7 @@ export function App() {
             <h2>{t.credits.title}</h2>
             <p>{t.credits.photo}</p>
             <p>{t.credits.shape}</p>
+            <p>{t.credits.sim}</p>
             <button className="btn" onClick={() => setInfo(false)}>{t.ui.close}</button>
           </div>
         </div>

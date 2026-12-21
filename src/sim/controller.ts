@@ -9,7 +9,7 @@
 import OpenSeadragon from 'openseadragon';
 import type { TierName } from '../core/cells';
 import { advance } from '../core/playhead';
-import { makeDive, type Dive, type LabelKey, type OriginViewport, type Phase } from '../core/dive';
+import { makeDive, type Dive, type LabelKey, type OriginViewport, type Phase, type SimStage } from '../core/dive';
 import type { DotDef, PathDef } from '../data/pilastri';
 import { buildCropCanvas, loadDziMeta } from './crop';
 import { loadDepth } from './depth';
@@ -17,7 +17,7 @@ import { DiveScene } from './scene';
 
 export interface Frame {
   s: number; sStart: number; sEnd: number;
-  phase: Phase; label: LabelKey; years: number; tau: number;
+  phase: Phase; label: LabelKey; years: number; stage: SimStage | null;
   mode: 'explore' | 'osd' | 'three';
   playing: boolean; ready: boolean; dotId: string | null;
 }
@@ -158,11 +158,12 @@ export class DiveController {
     const [depth, meta] = await Promise.all([loadDepth(dot.depthUrl, dot.depthMetaUrl), loadDziMeta(this.path.photo.dziUrl)]);
     const photo = await buildCropCanvas(meta, depth.meta.cropX0, depth.meta.cropY0, depth.meta.cropSize);
     if (this.disposed) return;
-    const scene = new DiveScene({ canvas: this.canvas, photo, depth, cfg: dot.dive, tier: this.opts.tier });
     const v = this.view();
+    const dive = this.dive ?? makeDive(dot.dive, this.origin!, v);
+    const scene = new DiveScene({ canvas: this.canvas, photo, depth, cfg: dot.dive, tier: this.opts.tier, dive });
     scene.resize(v.w, v.h, Math.min(v.dpr, DPR_CAP[this.opts.tier]));
     // scalda: compila gli shader e carica le texture ora, non nel fotogramma del passaggio
-    scene.render(this.dive ?? makeDive(dot.dive, this.origin!, v), this.dive?.cfg.s1 ?? dot.dive.s1);
+    scene.render(dive, dive.cfg.s1);
     this.scene = scene; this.sceneFor = dot.id;
     this.emit();
   }
@@ -263,7 +264,7 @@ export class DiveController {
       phase: d ? d.phaseAt(this.s) : 'photo',
       label: d ? d.labelAt(this.s) : 'photo',
       years: d ? d.yearsAt(this.s) : 0,
-      tau: d ? d.tauAt(this.s) : 0,
+      stage: d ? d.stageAt(this.s) : null,
       mode: !d ? 'explore' : (this.forced ?? (this.s < d.cfg.s1 ? 'osd' : 'three')),
       playing: this.dir !== 0,
       ready: this.ready,
