@@ -71,7 +71,7 @@ body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
 
 /* sul disegno: linea del ghiaccio e bersagli invisibili sul Sole e sui pianeti */
 .ice { position: absolute; z-index: 4; transform: translate(-100%, -50%); padding-right: 16px; max-width: 120px; text-align: right; font-size: 11.5px; line-height: 1.3; letter-spacing: 0.05em; color: rgba(160, 205, 255, 0.95); text-shadow: 0 0 6px #000; pointer-events: none; }
-.hit { position: absolute; z-index: 6; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; touch-action: manipulation; }
+.hit { position: absolute; z-index: 6; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; touch-action: none; }
 .hit::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px solid rgba(232, 174, 92, 0.0); transition: border-color 0.2s; }
 .hit:hover::after, .hit:focus-visible::after { border-color: var(--amber); }
 .hit:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
@@ -96,3 +96,21 @@ body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) { .cta { animation: none; } .panel { animation: none; } }
 
 .is-focus .hud--top .btn--ghost { visibility: hidden; }
+
+/* fotografia del corpo nel pannello e a schermo intero */
+.photo { margin: 0 0 14px; }
+.photo__open { position: relative; display: block; width: 100%; padding: 0; border: 1px solid rgba(243, 238, 230, 0.16); border-radius: 8px; background: #000; cursor: zoom-in; overflow: hidden; }
+.photo__open:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.photo__img { display: block; width: 100%; height: auto; max-height: 34vh; object-fit: contain; }
+.photo__zoom { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: rgba(7, 8, 12, 0.7); border: 1px solid rgba(243, 238, 230, 0.4); font-size: 18px; line-height: 1; }
+.photo figcaption { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+.clip__badge--webb, .clip__badge--other, .clip__badge--observation { color: var(--ink); border-color: rgba(243, 238, 230, 0.5); }
+.lightbox { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; background: #04050a; cursor: zoom-out; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); gap: 10px; }
+.lightbox__img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; }
+.lightbox__cap { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 760px; text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); cursor: default; }
+.lightbox__cap a { color: var(--ink); }
+
+/* rotazione del sistema col dito o col mouse */
+.is-orbit .stage { cursor: grab; }
+.is-orbit .stage:active { cursor: grabbing; }
+.reset { position: absolute; z-index: 7; left: max(14px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 46px); }

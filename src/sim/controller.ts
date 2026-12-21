@@ -8,6 +8,7 @@
  */
 import OpenSeadragon from 'openseadragon';
 import type { TierName } from '../core/cells';
+import { clampPitch, wrapAngle } from '../core/orbit';
 import { advance } from '../core/playhead';
 import { makeDive, type Dive, type LabelKey, type OriginViewport, type Phase, type SimStage, type StopKey } from '../core/dive';
 import type { DotDef, PathDef } from '../data/pilastri';
@@ -28,6 +29,8 @@ export interface Frame {
   anchors: readonly Anchor[];
   /** primo piano su un corpo (index 0..7 pianeti, SUN_INDEX il Sole) e quanto è avanzato 0..1 */
   focus: { index: number; k: number; target: boolean } | null;
+  /** rotazione col dito/mouse: possibile adesso (capitolo 2, ferma) e se la vista è ruotata rispetto al percorso */
+  orbit: { enabled: boolean; rotated: boolean };
 }
 
 export interface ControllerOptions {
@@ -43,6 +46,16 @@ const RATE = 0.34;
 const REWIND = 3;
 /** Durata (s) dello zoom su un corpo. */
 const FOCUS_SECONDS = 1.1;
+/** Rotazione col dito: radianti per pixel moltiplicati per min(larghezza, altezza) (un trascinamento lungo il lato corto = ORBIT_GAIN rad). */
+const ORBIT_GAIN = 3.2;
+/** Sotto questo spostamento (px) un tocco resta un tocco: apre il pannello, non ruota. */
+const TAP_SLOP = 6;
+/** Costante di tempo (s) dell'inerzia dopo il rilascio, del ritorno automatico e di «Riporta la vista». */
+const SPIN_TAU = 0.45;
+const RESET_TAU = 0.18;
+const PLAY_TAU = 0.25;
+/** Un gesto fermo da più di questo tempo (ms) prima del rilascio non lascia inerzia. */
+const FLING_MS = 90;
 
 export function detectTier(): TierName {
   const q = new URLSearchParams(location.search).get('tier');
@@ -75,6 +88,24 @@ export class DiveController {
   private focusK = 0;
   private ro: ResizeObserver;
   private disposed = false;
+  /** rotazione dell'utente (src/core/orbit.ts) e velocità residua per l'inerzia (rad/s) */
+  private yaw = 0;
+  private pitch = 0;
+  private vYaw = 0;
+  private vPitch = 0;
+  private easeBack = false;
+  /** la vista è cambiata per un trascinamento dall'ultimo fotogramma */
+  private orbitDirty = false;
+  private drag: { id: number; x: number; y: number; x0: number; y0: number; t: number; moved: boolean } | null = null;
+  private swallowClick = false;
+  private readonly root: HTMLElement;
+  private readonly onDown = (e: PointerEvent): void => this.pointerDown(e);
+  private readonly onMove = (e: PointerEvent): void => this.pointerMove(e);
+  private readonly onUp = (e: PointerEvent): void => this.pointerUp(e);
+  private readonly onClickCapture = (e: MouseEvent): void => {
+    if (!this.swallowClick) return;
+    this.swallowClick = false; e.stopPropagation(); e.preventDefault();
+  };
 
   constructor(private host: HTMLElement, private path: PathDef, private opts: ControllerOptions) {
     this.osdEl = document.createElement('div');
@@ -85,6 +116,13 @@ export class DiveController {
     host.append(this.osdEl, this.canvas);
     this.ro = new ResizeObserver(() => this.onResize());
     this.ro.observe(host);
+    // i listener stanno sulla radice dell'app, così anche i bottoni invisibili sui corpi (.hit) possono iniziare un trascinamento
+    this.root = host.parentElement ?? host;
+    this.root.addEventListener('pointerdown', this.onDown);
+    this.root.addEventListener('pointermove', this.onMove);
+    this.root.addEventListener('pointerup', this.onUp);
+    this.root.addEventListener('pointercancel', this.onUp);
+    this.root.addEventListener('click', this.onClickCapture, true);
   }
 
   // ------------------------------------------------------------------ avvio
@@ -224,7 +262,7 @@ export class DiveController {
     if (!d) return;
     const mode = this.forced ?? (s < d.cfg.s1 ? 'osd' : 'three');
     if (mode === 'three' && this.scene) {
-      this.scene.render(d, s, this.focusK > 0 ? { index: this.focusShown, k: this.focusK } : null);
+      this.scene.render(d, s, this.focusK > 0 ? { index: this.focusShown, k: this.focusK } : null, this.yaw !== 0 || this.pitch !== 0 ? { yaw: this.yaw, pitch: this.pitch } : null);
       this.canvas.style.visibility = 'visible';
       this.osdEl.style.visibility = 'hidden';
     } else {
@@ -262,6 +300,7 @@ export class DiveController {
         this.focusK = want > this.focusK ? Math.min(want, this.focusK + step) : Math.max(want, this.focusK - step);
         moved = true;
       }
+      const orbitMoved = this.stepOrbit(dt);
       if (this.dir !== 0) {
         const stop = d.nextStop(this.s);
         const r = advance({ s: this.s, dir: this.dir }, dt, RATE * (this.dir < 0 ? REWIND : 1), { sStart: d.sStart, sEnd: d.sEnd, lim: Math.min(this.sLimit(), stop ? stop.s : Infinity) });
@@ -280,9 +319,84 @@ export class DiveController {
           if (this.dir > 0 && stop && r.s >= stop.s - 1e-9) this.dir = 0;
           this.applyS(r.s);
         }
-      } else if (moved) this.applyS(this.s);
+      } else if (moved || orbitMoved) this.applyS(this.s);
     } else this.last = 0;
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  // ------------------------------------------------------------------ rotazione col dito o col mouse
+  /** Si può ruotare solo nel capitolo 2, a riproduzione ferma. */
+  private canOrbit(): boolean {
+    const d = this.dive;
+    return !!d && !!this.scene && this.sceneFor === this.dot?.id && this.dir === 0 && d.phaseAt(this.s) === 'solar';
+  }
+
+  private pointerDown(e: PointerEvent): void {
+    if (!e.isPrimary || e.button !== 0 || this.drag || !this.canOrbit()) return;
+    const el = e.target as Element | null;
+    if (!el || !(this.host.contains(el) || el.closest('.hit'))) return;
+    this.swallowClick = false;
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, moved: false };
+    this.vYaw = this.vPitch = 0; this.easeBack = false;
+  }
+
+  private pointerMove(e: PointerEvent): void {
+    const g = this.drag;
+    if (!g || e.pointerId !== g.id) return;
+    if (!g.moved) {
+      if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < TAP_SLOP) return;
+      g.moved = true; this.swallowClick = true;
+      // la cattura del puntatore solo dopo la soglia: un tocco semplice deve arrivare intatto al bottone sotto il dito
+      try { this.root.setPointerCapture(e.pointerId); } catch { /* il puntatore può essere già sparito */ }
+    }
+    const v = this.host.getBoundingClientRect();
+    const k = ORBIT_GAIN / Math.max(1, Math.min(v.width, v.height));
+    const dYaw = (e.clientX - g.x) * k, dPitch = (e.clientY - g.y) * k;
+    const dt = Math.max(1, e.timeStamp - g.t) / 1000;
+    this.yaw += dYaw;
+    this.pitch = clampPitch(this.pitch + dPitch);
+    // velocità con filtro passa-basso: un singolo movimento non decide l'inerzia
+    this.vYaw = 0.6 * this.vYaw + 0.4 * (dYaw / dt);
+    this.vPitch = 0.6 * this.vPitch + 0.4 * (dPitch / dt);
+    g.x = e.clientX; g.y = e.clientY; g.t = e.timeStamp;
+    this.orbitDirty = true;
+  }
+
+  private pointerUp(e: PointerEvent): void {
+    const g = this.drag;
+    if (!g || e.pointerId !== g.id) return;
+    this.drag = null;
+    try { this.root.releasePointerCapture(e.pointerId); } catch { /* già rilasciato */ }
+    if (!g.moved || e.timeStamp - g.t > FLING_MS) this.vYaw = this.vPitch = 0;
+  }
+
+  /** Avanza inerzia e ritorni di dt secondi. true se la vista è cambiata (o sta per cambiare). */
+  private stepOrbit(dt: number): boolean {
+    if (this.drag) { const c = this.orbitDirty; this.orbitDirty = false; return c; }   // il trascinamento ha già cambiato yaw/pitch
+    if (this.yaw === 0 && this.pitch === 0) { this.vYaw = this.vPitch = 0; return false; }
+    if (this.dir !== 0 || this.easeBack) {
+      // riproduzione in corso o «Riporta la vista»: ritorno esponenziale all'inquadratura del percorso
+      const f = Math.exp(-dt / (this.dir !== 0 ? PLAY_TAU : RESET_TAU));
+      this.yaw *= f; this.pitch *= f; this.vYaw = this.vPitch = 0;
+      if (Math.abs(this.yaw) < 1e-3 && Math.abs(this.pitch) < 1e-3) { this.yaw = this.pitch = 0; this.easeBack = false; }
+      return true;
+    }
+    if (Math.abs(this.vYaw) < 1e-3 && Math.abs(this.vPitch) < 1e-3) { this.vYaw = this.vPitch = 0; return false; }
+    this.yaw += this.vYaw * dt;
+    const p = this.pitch + this.vPitch * dt;
+    this.pitch = clampPitch(p);
+    if (this.pitch !== p) this.vPitch = 0;                  // contro il limite l'inerzia verticale si ferma
+    const f = Math.exp(-dt / SPIN_TAU);
+    this.vYaw *= f; this.vPitch *= f;
+    return true;
+  }
+
+  /** «Riporta la vista»: torna all'inquadratura del percorso, per la via più corta. */
+  resetOrbit(): void {
+    this.yaw = wrapAngle(this.yaw);
+    this.vYaw = this.vPitch = 0;
+    this.easeBack = true;
+    this.last = 0;
   }
 
   private onResize(): void {
@@ -315,6 +429,7 @@ export class DiveController {
       atStop: stopAt ? { key: stopAt.key, years: stopAt.years, last: stopAt.s >= d!.sEnd - 1e-6 } : null,
       anchors: d && this.scene && d.phaseAt(this.s) === 'solar' && this.sceneFor === this.dot?.id ? this.scene.anchors(d, this.s) : [],
       focus: this.focusK > 0 || this.focusIndex !== null ? { index: this.focusShown, k: this.focusK, target: this.focusIndex !== null } : null,
+      orbit: { enabled: this.canOrbit(), rotated: Math.abs(this.yaw) > 0.03 || Math.abs(this.pitch) > 0.03 },
     });
   }
 
@@ -327,6 +442,11 @@ export class DiveController {
   dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    this.root.removeEventListener('pointerdown', this.onDown);
+    this.root.removeEventListener('pointermove', this.onMove);
+    this.root.removeEventListener('pointerup', this.onUp);
+    this.root.removeEventListener('pointercancel', this.onUp);
+    this.root.removeEventListener('click', this.onClickCapture, true);
     this.ro.disconnect();
     this.scene?.dispose();
     this.viewer?.destroy();

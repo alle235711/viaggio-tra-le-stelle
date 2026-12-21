@@ -56,6 +56,7 @@ describe.skipIf(!chromePath)('tappe a tocco e corpi cliccabili', () => {
       await page.waitForSelector('.panel video');
       expect(await page.locator('.panel .clip__credit').textContent()).toContain('ALMA (ESO/NAOJ/NRAO)/L. Cieza/M. Kornmesser');
       expect(await page.locator('.panel .clip__badge').textContent()).toMatch(/non una simulazione/);
+      expect(await page.locator('.panel .photo').count()).toBe(0);                    // il pannello di una tappa non ha la foto di un corpo
       await page.keyboard.press('Escape');
       await page.waitForSelector('.panel', { state: 'detached' });
 
@@ -78,13 +79,25 @@ describe.skipIf(!chromePath)('tappe a tocco e corpi cliccabili', () => {
       await page.waitForSelector('.panel', { timeout: 30_000 });
       expect(await page.locator('.panel__title').textContent()).toBe('La Terra');
       expect(await page.locator('.panel__text').textContent()).toMatch(/Luna/);
-      // due filmati: la visualizzazione della simulazione NASA (distinta dall'illustrazione d'artista ESO) e il pianeta generico
+      // la fotografia in testa al pannello, con strumento, data e credito; poi due filmati: la visualizzazione della
+      // simulazione NASA (distinta dall'illustrazione d'artista ESO) e il pianeta generico
+      await page.waitForFunction(() => { const i = document.querySelector<HTMLImageElement>('.panel .photo__img'); return !!i && i.complete && i.naturalWidth > 0; }, null, { timeout: 20_000 });
+      expect(await page.locator('.panel .photo figcaption .clip__badge').textContent()).toMatch(/Fotografia reale · equipaggio di Artemis II, 2 aprile 2026/);
+      expect(await page.locator('.panel .photo .clip__credit').textContent()).toContain('NASA (equipaggio di Artemis II)');
+      expect(await page.locator('.panel .photo figcaption').textContent()).toMatch(/non osserva la Terra/);
       expect(await page.locator('.panel video').count()).toBe(2);
-      const badges = await page.locator('.panel .clip__badge').allTextContents();
+      const badges = await page.locator('.panel .clip .clip__badge').allTextContents();
       expect(badges[0]).toMatch(/simulazione al computer, non una ripresa/);
       expect(badges[1]).toMatch(/non una simulazione scientifica/);
-      expect(await page.locator('.panel .clip__credit').first().textContent()).toContain('NASA (Ames Research Center)');
-      expect(await page.locator('.panel .clip__credit a').first().getAttribute('href')).toBe('https://science.nasa.gov/moon/formation/');
+      expect(await page.locator('.panel .clip .clip__credit').first().textContent()).toContain('NASA (Ames Research Center)');
+      expect(await page.locator('.panel .clip .clip__credit a').first().getAttribute('href')).toBe('https://science.nasa.gov/moon/formation/');
+      // la fotografia si apre a schermo intero; Esc chiude prima lei, poi il pannello
+      await page.locator('.panel .photo__open').click();
+      await page.waitForSelector('.lightbox');
+      expect(await page.locator('.lightbox .clip__credit').textContent()).toContain('NASA (equipaggio di Artemis II)');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.lightbox', { state: 'detached' });
+      expect(await page.locator('.panel').count()).toBe(1);
       for (const src of await page.locator('.panel video source').evaluateAll((e) => e.map((x) => x.getAttribute('src')))) {
         const resp = await page.request.get(new URL(src!, url).toString());
         expect(resp.status()).toBe(200);
@@ -106,7 +119,8 @@ describe.skipIf(!chromePath)('tappe a tocco e corpi cliccabili', () => {
       await page.getByRole('button', { name: 'Il Sole' }).click();
       await page.waitForSelector('.panel', { timeout: 30_000 });
       expect(await page.locator('.panel video').count()).toBe(2);
-      expect(await page.locator('.panel .clip__note').first().textContent()).toMatch(/inglese/);
+      expect(await page.locator('.panel .photo figcaption .clip__badge').textContent()).toMatch(/Immagine reale · Solar Dynamics Observatory, 10 settembre 2025/);
+      expect(await page.locator('.panel .clip .clip__note').first().textContent()).toMatch(/inglese/);
       expect(errors).toEqual([]);
       await ctx.close();
     });

@@ -217,7 +217,7 @@ attivi (nel pannello: «Crediti: …» e «Originale (ESO)»); le modifiche vann
 | `eso1337a.mp4` | *The life cycle of a Sun-like star* | ESO/M. Kornmesser | <https://www.eso.org/public/videos/eso1337a/> | 32 s (testi in inglese nel filmato) | Sole |
 | `eso1919c.mp4` | *Artist's animation of the Sun becoming a red giant* | ESA/Hubble (M. Kornmesser & L. L. Christensen) | <https://www.eso.org/public/videos/eso1919c/> | 40 s | Sole |
 | `eso1626c.mp4` | *The protoplanetary disc around V883 Orionis (artist's impression)* | ALMA (ESO/NAOJ/NRAO)/L. Cieza/M. Kornmesser | <https://www.eso.org/public/videos/eso1626c/> | 30 s | tappa della linea del ghiaccio (2 Myr) |
-| `cs0025e.mp4` | *Artist's impression of a planet forming* | ESO/M.Kornmesser | <https://www.eso.org/public/videos/cs0025e/> | 18 s | tutti i pianeti |
+| `cs0025e.mp4` | *Artist's impression of a planet forming* | ESO/M.Kornmesser | <https://www.eso.org/public/videos/cs0025e/> | 18 s | Terra (secondo filmato; non più su tutti i pianeti: sezione 7) |
 | `moon-impact.mp4` | *Animation of visualization of the formation of the Moon* (testo alternativo della pagina; file `moon-formation-ames-visualization-for-homepage.mp4`, 1280 × 720, 13 s) | «NASA (Ames Research Center)» (nostra formulazione prudente: la pagina **non riporta** un credito per questo file) | <https://science.nasa.gov/moon/formation/> | 13 s | Terra (primo filmato) |
 
 **Filmato NASA `moon-impact.mp4`: stato N (non verificato) su due punti, da chiudere prima di pubblicare.**
@@ -243,10 +243,68 @@ di Hubert Klahr, MPIA, in formato fulldome, <https://www.eso.org/public/videos/p
 (YouTube, 1 min 51 s) e il file della libreria NASA (`images-assets.nasa.gov`, risponde AccessDenied senza la ricerca su `images-api.nasa.gov`,
 host non consentito) non sono stati usati.
 
-## 7. Da fare
+## 7. Fotografia e filmato di ciascun corpo
+
+Richiesta: per ogni pianeta e per il Sole, quando si zooma si apre la **fotografia reale attuale** (James Webb dove possibile) e un **filmato proprio**,
+non più il clip generico ESO. Nel pannello: strumento e data nell'etichetta, credito con le parole della fonte, licenza solo se la pagina la dichiara,
+link all'originale, modifica dichiarata. Dati in `src/data/bodies.ts` (`photos`, `media`, `bodyMedia`), testi in `src/i18n/it.ts` (`photos`, `media`),
+integrità in `src/data/bodies.test.ts`.
+
+### 7.1 Perché non c'è una foto Webb di Mercurio, Venere e Terra
+
+La pagina NASA «Exploring Our Solar System with Webb» (<https://science.nasa.gov/mission/webb/science-overview/science-explainers/exploring-our-solar-system-with-webb/>)
+dice che Webb non può puntare verso il Sole e quindi non può osservare ciò che sta fra lui e il Sole: *«Mercury, Venus, Earth, or Earth's moon»*. **V** (letto sulla pagina).
+Per quei tre (e per il Sole, che Webb non guarda) la fotografia viene da altre missioni, e il pannello lo dice. Dove l'immagine è vecchia lo dice anche l'etichetta
+(Mercurio 2008, Venere 1974).
+
+### 7.2 Fotografie (`public/photos/*.webp`, WebP ridimensionati; totale ≈ 0,7 MB, caricate solo aprendo il pannello)
+
+| Corpo | Che cos'è | Strumento · data | Credito (parole della fonte) | Pagina | Licenza dichiarata | Modifiche nostre | Stato |
+|---|---|---|---|---|---|---|---|
+| Sole | PIA26681, immagine del Sole dal Solar Dynamics Observatory | SDO/AIA 171 Å (ultravioletto estremo) · 10 set 2025 15:55:22 UT (la data è scritta nell'immagine) | NASA/GSFC/Solar Dynamics Observatory | <https://science.nasa.gov/photojournal/image-of-sun-from-nasas-solar-dynamics-observatory/> | nessuna | ridimensionata a 1200 × 1200, WebP | **N** (politica NASA non letta) |
+| Mercurio | mosaico del primo sorvolo MESSENGER, PIA13840 / SVS 30340 | MESSENGER · gennaio 2008 | «NASA · missione MESSENGER (mosaico PIA13840)» (formula nostra: la pagina SVS riporta solo *Project support: Marit Jentoft-Nilsen*; la riga «NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington» non è stata verificata sulla pagina) | <https://science.nasa.gov/svs/high-resolution-view-of-mercury-from-messenger-flyby-1/> | nessuna | ridimensionata | **N** (credito e politica) |
+| Venere | PIA23791 «Venus from Mariner 10» | Mariner 10 · dati del 1974, rielaborati e pubblicati l'8 giugno 2020 | NASA/JPL-Caltech | <https://science.nasa.gov/photojournal/venus-from-mariner-10/> | nessuna | ridimensionata | **N** (politica NASA) |
+| Terra | `art002e000192`, Terra intera ripresa dalla capsula Orion dopo l'accensione verso la Luna (Earth Observatory, 4 giu 2026) | equipaggio di Artemis II · 2 aprile 2026 | «NASA (equipaggio di Artemis II)» (formula nostra: la riga di credito esatta non è stata trovata sulla pagina) | <https://science.nasa.gov/earth/earth-observatory/a-moonlit-earth-as-seen-from-artemis-ii/> | nessuna | ridimensionata | **N** (credito e politica); il titolo della pagina parla di luce lunare e lunga esposizione: il pannello descrive solo «Terra intera ripresa da Orion in viaggio verso la Luna» |
+| Marte | figura NASA/STScI (NIRCam, 5 set 2022): **ritaglio** delle due immagini Webb a destra (2,1 e 4,3 µm); scartato a sinistra il pannello «Simulated Mars image with base maps from NASA and MOLA data» (è una simulazione) | James Webb, NIRCam · 5 set 2022 | NASA, ESA, CSA, STScI, Mars JWST/GTO team | <https://science.nasa.gov/blogs/webb/2022/09/19/mars-is-mighty-in-first-webb-observations-of-red-planet/> | nessuna | ritagliata, ridimensionata; **scritte in inglese** nell'immagine (dichiarato) | **N** (politica NASA) |
+| Giove | «Jupiter (NIRCam Image)», STScI-01HCX1B69H5ZEF6S18S0F6PM1V | James Webb, NIRCam · luglio 2022 | NASA, ESA, CSA, STScI, R. Hueso (UPV), I. de Pater (UC Berkeley), T. Fouchet (Observatory of Paris), L. Fletcher (University of Leicester), M.H. Wong (UC Berkeley), J. DePasquale (STScI) | <https://science.nasa.gov/mission/webb/science-overview/science-explainers/exploring-our-solar-system-with-webb/> | nessuna | ridimensionata | **N** (politica NASA). La nota «aurore ai poli in rosso, Macchia Rossa bianca» è una *nostra descrizione dell'immagine*, non una frase della fonte |
+| Saturno | `weic2606c` (Webb, ritagliata e senza annotazioni) | James Webb · 29 nov 2024 (comunicato del 25 mar 2026) | NASA, ESA, CSA, STScI, A. Simon (NASA-GSFC), M. Wong (University of California); Image Processing: J. DePasquale (STScI) | <https://esawebb.org/images/weic2606c/> | CC BY 4.0 | ritagliata (testo in alto), ridimensionata | V |
+| Urano | `weic2602a` «Uranus (January 2025)» | James Webb · gennaio 2025 (comunicato del 19 feb 2026) | ESA/Webb, NASA, CSA, STScI, P. Tiranti, H. Melin, M. Zamani (ESA/Webb) | <https://esawebb.org/images/weic2602a/> | CC BY 4.0 | ridimensionata | V |
+| Nettuno | `weic2214c` (NIRCam) | James Webb · 12 lug 2022 | NASA, ESA, CSA, and STScI | <https://esawebb.org/images/weic2214c/> | CC BY 4.0 | ridimensionata (l'originale è 1680 × 1120) | V |
+
+Licenza ESA/Webb: CC BY 4.0, credito completo e invariato, link attivi, ritagli e ridimensionamenti consentiti (<https://esawebb.org/copyright/>, letta). **V**.
+Le immagini Webb sono in infrarosso: i colori li assegna chi le elabora (il pannello lo dice: «infrarosso, colori falsi»).
+Mercurio (2008) e Venere (1974) non sono «attuali»: i volti di quei due pianeti non cambiano, ma l'etichetta dichiara data e missione.
+Altre fotografie scartate: Venere da Akatsuki (JAXA, copyright dell'agenzia), una grafica multimissione su Venere, due pannelli annotati ESA/Webb di Giove
+(`weic2419a`, `weic2510a`: composizioni con annotazioni) e l'autoscatto di BepiColombo su Mercurio (ESA/BepiColombo/MTM, CC BY-SA 3.0 IGO: è un'immagine
+della sonda, non del pianeta).
+
+### 7.3 Filmati (`public/media/`, H.264 larghezza 640 px, CRF 30–31, 24 fps, **audio rimosso**; totale dei nuovi ≈ 1,8 MB)
+
+| File | Corpo | Titolo originale · tipo | Credito (parole della fonte) | Pagina | Licenza | Stato |
+|---|---|---|---|---|---|---|
+| `mercury-globe.mp4` (20 s) | Mercurio | «Global View of Mercury – Animation» (SVS 14110, 24 feb 2022) · *animazione costruita con immagini MESSENGER* | Animator: Dan Gallagher (KBR Wyle Services, LLC); Technical support: Aaron E. Lepsch (ADNET Systems, Inc.). Data provided by: NASA, the Johns Hopkins University Applied Physics Laboratory, Arizona State University, and the Carnegie Institution of Washington | <https://science.nasa.gov/svs/global-view-of-mercury-animation-2/> | nessuna | **N** |
+| `venus-wispr.mp4` (4 s) | Venere | «NASA's New Views of Venus' Surface From Space» (SVS 14095, 9 feb 2022), `WISPR_4thflyby.mp4` · *immagini vere*, bianco e nero | Producer: Joy Ng (KBR Wyle Services, LLC); Writer: Mara Johnson-Groh (Wyle Information Systems); Animator: Steve Gribben (Johns Hopkins University/APL); Technical support: Aaron E. Lepsch (ADNET Systems, Inc.) | <https://science.nasa.gov/svs/nasas-new-views-of-venus-surface-from-space-2/> | nessuna | **N** (file `WISPR_4thflyby.mp4` della pagina SVS, 3,8 s; audio rimosso) |
+| `mars-valles.mp4` (40 s) | Marte | «Valles Marineris Flyover (Short Version)» (SVS a001093, 2000) · *ricostruzione 3D: colori Viking + rilievo MOLA, senza esagerazione verticale* | Animator: Tom Bridgman, Stuart A. Snodgrass, Randall Jones (Global Science and Technology, Inc.); Scientist: David Smith (NASA/GSFC) | <https://science.nasa.gov/svs/valles-marineris-flyover-short-version/> | nessuna | **N** |
+| `jupiter-grs.mp4` (30 s) | Giove | «Jupiter's Great Red Spot Shrinks and Grows» (SVS 12878, 13 mar 2018) · *animazione NASA da osservazioni* | Producer: David Ladd (USRA); Visualizer: Trent L. Schindler (USRA); Video editor: David Ladd (USRA); Scientist: Amy A. Simon (NASA/GSFC) | <https://science.nasa.gov/svs/jupiters-great-red-spot-shrinks-and-grows/> | nessuna | **N** (la pagina cita una colonna sonora di terzi, Killer Tracks: audio rimosso) |
+| `saturn-webb.mp4` (30 s) | Saturno | «Saturn (2024 Hubble and Webb images, clean)» `weic2606a`, 25 mar 2026 · *immagini vere, confronto Hubble/Webb* | NASA, ESA, CSA, STScI, A. Simon (NASA-GSFC), M. Wong (University of California) J. DePasquale (STScI), N. Bartmann (ESA/Webb) | <https://esawebb.org/videos/weic2606a/> | CC BY 4.0 | V (scritte in inglese nel filmato, dichiarato; musica tolta) |
+| `uranus-rotation.mp4` (20 s) | Urano | `weic2602c`, 19 feb 2026 · *rotazione costruita con dati Webb* | ESA/Webb, NASA, CSA, STScI, P. Tiranti, H. Melin, M. Zamani (ESA/Webb) | <https://esawebb.org/videos/weic2602c/> | CC BY 4.0 | V |
+| `neptune-webb.mp4` (30 s) | Nettuno | `weic2214b`, 21 set 2022 · *panoramica sulle prime immagini Webb* | NASA, ESA, CSA, and STScI, N. Bartmann | <https://esawebb.org/videos/weic2214b/> | CC BY 4.0 | V (musica tolta) |
+
+Etichetta onesta per tipo, sempre sul filmato: «Illustrazione d'artista, non una simulazione scientifica» (ESO), «Visualizzazione di una simulazione al computer, non una ripresa» (impatto lunare),
+«Animazione costruita con immagini e misure vere, non una ripresa continua» (Mercurio, Marte, Giove, Urano), «Immagini vere, riprese da un telescopio o da una sonda» (Venere, Saturno, Nettuno).
+La Terra mantiene due filmati: la visualizzazione NASA dell'impatto che forma la Luna (sezione 6) e il generico ESO «come nasce un pianeta» (`cs0025e`); gli altri corpi non lo usano più.
+
+### 7.4 Che cosa resta da chiudere (stato N)
+
+1. **Politica d'uso NASA** (`www.nasa.gov/nasa-brand-center/`, host non consentito, mai letta) per **tutto** ciò che è ospitato da NASA: foto di Sole, Mercurio, Venere, Terra, Marte, Giove e i quattro filmati NASA qui sopra, più il filmato dell'impatto lunare (sezione 6). Finché non è letta, il pannello non dichiara alcuna licenza per quei file (solo credito e link all'originale).
+2. Riga di credito esatta di **Mercurio** (PIA13840) e della **Terra** (Artemis II): la forma «NASA · …» è nostra.
+3. Le nostre descrizioni delle immagini (Giove, Saturno, Urano, Nettuno) sono scritte guardando l'immagine, non copiate dalla fonte; vanno rilette da chi conosce il soggetto.
+4. Il tempo: Webb ha già osservato questi pianeti più volte dopo le date indicate; si usa l'immagine più recente reperita nei comunicati letti (Urano gen 2025, Saturno nov 2024, Marte/Giove/Nettuno 2022), non una ricerca esaustiva.
+
+## 8. Da fare
 
 - Verificare su una fonte semiassi e masse dei pianeti e le curve di Mercurio, Venere, Saturno, Urano e Nettuno (N sopra).
-- Chiudere lo stato N del filmato NASA (sezione 6): leggere la politica d'uso NASA, confermare credito e licenza (e l'attribuzione a Durham/J. Kegerreis); se non si conferma, toglierlo da `bodyMedia.earth`.
+- Chiudere lo stato N del filmato NASA (sezione 6) e quelli della sezione 7.4: leggere la politica d'uso NASA, confermare credito e licenza (e l'attribuzione a Durham/J. Kegerreis); ciò che non si conferma si toglie da `photos`/`bodyMedia`.
 - Se si trova una licenza adatta, un filmato basato su dati per il disco protoplanetario.
 - «Prepara per l'offline»: precaricare nella cache anche i filmati.
 - Aggiungere qui ogni immagine nuova (Orione, Granchio, ecc.) con credito e licenza prima di pubblicarla.

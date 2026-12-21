@@ -8,6 +8,7 @@ import { buildCells, mulberry32, TIERS, type TierName } from '../core/cells';
 import type { Dive, DiveConfig } from '../core/dive';
 import { accretionRateAt, buildTracks, makeCore, rankByValue, sampleIc, starMassAt, type Tracks } from '../core/infall';
 import { clamp, smoothstep } from '../core/math';
+import { orbitView, type V3 } from '../core/orbit';
 import { reliefZ, sampleRGB } from '../core/relief';
 import { buildSchematic, gasLeft, glowPx, iceLineVis, makeGrowth, planetState, redistributionAt, displayRadius, type Growth, type SchemAttrs } from '../core/solar';
 import type { DepthMap } from './depth';
@@ -48,6 +49,8 @@ const FOCUS_DISTANCE = 0.16;
 export interface Anchor { id: string; index: number; x: number; y: number; /** diametro disegnato, px CSS */ px: number; alpha: number }
 /** Primo piano su un corpo: index = pianeta 0..7 o SUN_INDEX; k = quanto, 0 → 1. */
 export interface Focus { index: number; k: number }
+/** Rotazione della vista decisa dall'utente (src/core/orbit.ts): yaw attorno alla normale del disco, pitch = rialzo della camera. */
+export interface OrbitState { yaw: number; pitch: number }
 
 export class DiveScene {
   readonly renderer: THREE.WebGLRenderer;
@@ -300,7 +303,7 @@ export class DiveScene {
   }
 
   /** Disegna il fotogramma per il parametro s. `focus` è un primo piano su un corpo (interazione, non fa parte del percorso). */
-  render(dive: Dive, s: number, focus: Focus | null = null): void {
+  render(dive: Dive, s: number, focus: Focus | null = null, orbit: OrbitState | null = null): void {
     const cam = dive.cameraAt(s);
     const years = dive.yearsAt(s), morph = dive.morphAt(s);
     const sol = dive.cfg.solar;
@@ -318,6 +321,20 @@ export class DiveScene {
       tgt = tgt2;
       sh.uFocus.value.set(focus.index, k);
     } else sh.uFocus.value.set(-1, 0);
+    // rotazione dell'utente attorno al centro inquadrato (il Sole o il corpo in primo piano), introdotta gradualmente
+    // dopo la fine del capitolo 1 (peso 0 fino a sim.to: la giunzione con il percorso resta invariata)
+    let camUp: V3 = [0, 1, 0];
+    if (orbit && sol && (orbit.yaw !== 0 || orbit.pitch !== 0)) {
+      const rel = pos.clone().sub(tgt);
+      // asse orientato verso l'alto dello schermo, deciso sulla vista NON ruotata: il segno non cambia durante il trascinamento
+      const r = rel.clone().normalize();
+      const upPerp = new THREE.Vector3(0, 1, 0).addScaledVector(r, -r.y);
+      const ax = this.rotBasis[2];
+      const axis: V3 = ax.dot(upPerp) >= 0 ? [ax.x, ax.y, ax.z] : [-ax.x, -ax.y, -ax.z];
+      const o = orbitView([rel.x, rel.y, rel.z], camUp, axis, orbit.yaw, orbit.pitch, smoothstep(dive.cfg.sim.to, dive.cfg.sim.to + 0.25, s));
+      pos = tgt.clone().add(new THREE.Vector3(...o.rel));
+      camUp = o.up;
+    }
     this.camera.fov = cam.fovY;
     this.camera.aspect = this.w / this.h;
     this.camera.updateProjectionMatrix();
@@ -328,7 +345,7 @@ export class DiveScene {
       this.camera.setViewOffset(this.w, this.h, wide ? 0.17 * this.w * fk : 0, wide ? 0 : 0.2 * this.h * fk, this.w, this.h);
     } else this.camera.clearViewOffset();
     this.camera.position.copy(pos);
-    this.camera.up.set(0, 1, 0);
+    this.camera.up.set(camUp[0], camUp[1], camUp[2]);
     this.camera.lookAt(tgt);
     this.camera.updateMatrixWorld(true);
     sh.uBreak.value = dive.breakAt(s);
