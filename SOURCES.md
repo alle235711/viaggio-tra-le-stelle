@@ -30,7 +30,9 @@ La regola dell'interfaccia: **l'etichetta in alto cambia nello stesso istante in
 | Foto intera e volo di avvicinamento | **Foto reale · James Webb** | I pixel di Webb, mostrati da OpenSeadragon. Lo zoom si ferma al limite di risoluzione (≈ 1,5 pixel del dispositivo per pixel dell'originale): oltre non c'è altro da vedere. |
 | La foto «prende volume», attraversamento della nube | **Ricostruzione illustrativa** | Gli stessi pixel, ma disposti in uno spazio 3D **inventato**. |
 | Transizione: la nube diventa una sfera | **Ricostruzione illustrativa** | Le stesse particelle (stesso colore Webb) si dispongono nella sfera del nucleo che sta per collassare. La disposizione è inventata. |
-| Da t = 0 della simulazione | **Simulazione illustrativa, non in scala** | Le stesse particelle, mosse da un modello fisico semplificato (sezione 4). L'etichetta passa a «simulazione» solo quando le particelle obbediscono a equazioni del moto. |
+| Da t = 0 della simulazione, fino alla fine del collasso e del disco (600 000 anni) | **Simulazione illustrativa, non in scala** | Le stesse particelle, mosse da un modello fisico semplificato (sezione 4). L'etichetta passa a «simulazione» solo quando le particelle obbediscono a equazioni del moto. |
+| Dopo i 600 000 anni: dal disco ai pianeti (capitolo 2) | **Modello schematico · distanze compresse** | Non è più una simulazione: i tempi seguono la letteratura, le orbite finali sono quelle vere, il resto è disegnato (sezione 5). Distanze in scala logaritmica. |
+| Pannelli del Sole e dei pianeti | «Illustrazione d'artista, non una simulazione scientifica» | Filmati ESO (sezione 6): animazioni d'artista, non simulazioni. |
 
 **La forma 3D non è un dato.** Una fotografia non contiene la profondità. Il rilievo è costruito così
 (`tools/make_depth.py`, risultato in `public/depth/`):
@@ -80,11 +82,11 @@ Come l'ordine si legge sul contatore: collasso (~10⁵ anni) → disco con gas (
 (entro la vita del gas, pochi Myr) → disco che si disperde → stella sulla sequenza principale (decine di Myr)
 → pianeti rocciosi interni che finiscono di crescere (decine fino a ~100 Myr).
 
-**Nella simulazione attuale** il contatore parte da 0 al passaggio alla simulazione e cresce linearmente
-con il parametro `s` fino a 600 000 anni (`sim.years` in `src/data/pilastri.ts`): copre tutto il collasso del
-modello (≈ 541 000 anni) e un poco di disco assestato. Il tempo del contatore è il tempo fisico del modello
-della sezione 4, non una scala inventata. Le fasi successive (disco con linea del ghiaccio, pianeti, stella
-sulla sequenza principale) non ci sono ancora.
+**Nel percorso** il contatore parte da 0 al passaggio alla simulazione e cresce linearmente con il parametro `s` fino a
+600 000 anni (`sim.years` in `src/data/pilastri.ts`): copre tutto il collasso del modello (≈ 541 000 anni) e un poco di disco
+assestato; il tempo è quello fisico del modello della sezione 4. **Dopo** (capitolo 2, sezione 5) il tempo è logaritmico in `s`
+fino a 100 milioni di anni, con la velocità di ln t continua alla giunzione (nessuno scatto dell'orologio: test in
+`src/core/dive.test.ts` e `e2e/continuity.test.ts`). Le tappe a tocco cadono a 0,6; 2; 5; 40 e 100 milioni di anni.
 
 ## 4. Modello del collasso (simulazione, modulo 1)
 
@@ -143,9 +145,108 @@ Implementazione: `src/core/infall.ts` (riferimento in float64, con test in `src/
 - **Precisione GPU.** Lo shader usa float32; `sin`/`cos` in GLSL hanno errore assoluto fino a 2⁻¹¹ per specifica. Il confronto con
   la CPU resta sotto 2 × 10⁻⁴ del raggio su SwiftShader (soglia del test: 6 × 10⁻⁴), meno di un quinto di pixel sul disco.
 
-## 5. Da fare
+## 5. Dal disco ai pianeti (capitolo 2): modello schematico
 
-- I moduli successivi (disco con polvere e **linea del ghiaccio**, nascita dei pianeti, stella che si stabilizza) vanno scritti
-  e verificati contro la tabella della sezione 3; la linea del ghiaccio e la composizione roccia/ghiaccio **non sono ancora state
-  verificate su una fonte** (N) e non compaiono.
+Implementazione: `src/core/solar.ts` (riferimento in float64, test in `src/core/solar.test.ts`), `src/sim/solarGlsl.ts` (la stessa
+matematica nello shader, confrontata da `e2e/solargpu.test.ts`: scarto massimo di posizione 7 × 10⁻⁴ del raggio), dati in
+`src/data/solar.ts`. **Non è una simulazione fisica.** È una funzione esplicita del tempo, come il capitolo 1, che porta le
+**stesse particelle** (e quindi gli stessi colori Webb di partenza) dal disco simulato al Sistema Solare di oggi.
+
+**Che cosa fa il modello**
+
+1. *Le particelle.* Quelle cadute sulla stella nel capitolo 1 restano la stella. Le altre (il disco, ≈ 35 %) sono per metà «gas»
+   (alone che si disperde) e per metà «solidi» (polvere e ghiaccio). La metà è una scelta di regia (N).
+2. *Ridistribuzione.* Il modello del capitolo 1 non ha disco interno (foro a 10 UA) e finisce a ≈ 110 UA, mentre il Sistema
+   Solare va da 0,3 a ≈ 60 UA: fra 0,6 e 2 milioni di anni i raggi si portano, **in modo monotono** (l'ordine non cambia), su
+   raggi di destinazione uniformi in ln r fra 0,3 e 60 UA. I granelli sono **marcatori, non massa**: un profilo di massa
+   Σ ∝ r⁻³ᐟ² lascerebbe vuoto il Sistema Solare interno nel disegno logaritmico. Fisicamente la ridistribuzione rappresenta la
+   deriva radiale di gas e granelli.
+3. *Pianeti.* Ogni pianeta ha una zona di alimentazione (schematica) e una curva di crescita M(t)/M_finale. I solidi della zona
+   si portano sull'orbita del pianeta e ne sono **assorbiti** al tempo t_acc, scelto in modo che la **frazione assorbita al tempo
+   t coincida con M(t)/M_finale** (inversa della curva; verificato dal test su 400 000 particelle). Quello che si vede sparire
+   dentro un pianeta è quindi quanto il pianeta cresce. Fuori dalle zone restano la fascia degli asteroidi e quella di Kuiper.
+4. *Gas.* Si disperde fra 2 e 5 milioni di anni (uniforme in ln t). I getti seguono il gas e spariscono con lui.
+5. *Linea del ghiaccio.* Anello a 3 UA; i solidi sono disegnati arancio (roccia) dentro e azzurri (ghiaccio) fuori. I colori sono
+   **schematici**: i colori Webb restano solo nella modulazione di luminosità.
+6. *La stella.* L'alone si restringe da 96 a 40 px fra 0,6 e 40 milioni di anni (andamento qualitativo, N) e resta fisso dopo:
+   40 Myr = arrivo sulla sequenza principale.
+
+**Stato di ogni numero**
+
+| Grandezza | Valore nel modello | Stato | Fonte / nota |
+|---|---|---|---|
+| Linea del ghiaccio dell'acqua | 3 UA | V | ESO eso1626 (ALMA, V883 Orionis; Cieza et al., Nature 2016): l'acqua è gassosa fino a ≈ 3 UA da una stella giovane di tipo solare; dentro si formano pianeti rocciosi più piccoli, fuori «palle di neve» che crescono in fretta e danno i giganti gassosi |
+| Dispersione del gas | 2–5 Myr | V | Mamajek 2009 (τ ≈ 2,5 Myr), Haisch+ 2001 (metà in < 3 Myr), Raymond & Morbidelli 2020 (≲ 5 Myr): sezione 3 |
+| Planetesimi / nuclei | primi corpi entro 1 Myr dalle CAI | V | Raymond & Morbidelli 2020 (meteoriti di ferro) |
+| Giove: nucleo | 10–20 M⊕ entro ≈ 1–1,5 Myr dalle CAI; poi il gas, prima che il disco sparisca (≲ 5 Myr) | V | stessa fonte. Nodi del modello: 5 % di 318 M⊕ ≈ 16 M⊕ a 2 Myr, 100 % a 4,5 Myr |
+| Saturno, Urano, Nettuno: forma della curva | in `src/data/solar.ts` | **N** | nessuna fonte letta: solo il vincolo che i giganti gassosi finiscano con il gas |
+| Marte | finito in 5–10 Myr | V | Raymond & Morbidelli 2020 (nel modello: 100 % a 8 Myr) |
+| Terra | fino a ≈ 100 Myr | V (il termine) / N (la forma della curva) | Jacobson+ 2014 (95 ± 32 Myr), Raymond & Morbidelli 2020 |
+| Venere, Mercurio | finestre fino a 90 e 30 Myr | **N** | nessuna fonte letta |
+| Sole sulla sequenza principale | ≈ 40 Myr | V | Bouvier+ 2014 (sezione 3) |
+| Semiassi e masse dei pianeti | tabella in `src/data/solar.ts` | **N** | valori standard, **non letti da una fonte durante lo sviluppo**: da verificare prima di mostrarli come dati (la scheda del pannello mostra solo il testo) |
+| Offset fra «dalle CAI» e «dall'inizio del collasso» | trascurato (≲ 0,5 Myr) | N | le CAI si formano nel disco, dopo l'inizio del collasso; l'incertezza dei tempi di letteratura è più grande |
+| Luminosità del Sole giovane (≈ 0,7 L☉ alla ZAMS) | non usata: l'alone è qualitativo | N | |
+
+**Scelte e limiti dichiarati**
+
+- **Scala logaritmica delle distanze:** ρ = ρ_max ln(1 + r/0,1 UA) / ln(1 + 60 UA/0,1 UA), con ρ_max = 3,6 unità; il passaggio dalla scala
+  lineare del capitolo 1 alla logaritmica è graduale e finisce a 2 milioni di anni. L'etichetta lo dice («distanze compresse»).
+- **I pianeti si formano dove sono oggi.** Migrazioni e instabilità dei giganti (Grand Tack, modello di Nizza) non sono modellate.
+- **Rotazione mostrata, non fisica.** Parte alla velocità angolare del capitolo 1 (continuità, testata), è kepleriana (∝ r⁻³ᐟ²) per
+  r ≫ 8 UA, satura all'interno e rallenta (parte al 100 % della velocità del capitolo 1 e scende al 4 % in ≈ 0,3 unità di ln t): serve solo a vedere il moto.
+- **Tempo logaritmico in `s`**, con la velocità di ln t continua alla giunzione con il capitolo 1 e che sale dolcemente
+  (rampa di 1 unità di `s`). Il contatore mostra sempre il tempo fisico.
+- **Dimensioni dei pianeti nel disegno** logaritmiche nella massa (da Mercurio a Giove ≈ 4–12 px), non in scala.
+- **Composizione e colori** (roccia arancio, ghiaccio azzurro) sono schematici.
+- **Tappe a tocco**: la riproduzione si ferma a 0,6; 2; 5; 40 e 100 Myr (i primi quattro hanno il pulsante «Avanti»). Le didascalie di ogni
+  tappa sono confrontate con la tabella della sezione 3 (test «didascalie» in `src/core/dive.test.ts`).
+- **Mai scritto «prima si accende la stella, poi nascono i pianeti»**: nel modello i giganti finiscono (4,5–5 Myr) prima che la stella
+  raggiunga la sequenza principale (40 Myr), come la tabella della sezione 3 richiede.
+
+## 6. Filmati nei pannelli (Sole e pianeti)
+
+Quattro filmati dall'archivio ESO, **animazioni o impressioni d'artista, non simulazioni scientifiche**: il pannello lo scrive su ogni filmato.
+Uno dalla NASA, una **visualizzazione di una simulazione numerica** dell'impatto che forma la Luna: il pannello lo distingue («Visualizzazione di una
+simulazione al computer, non una ripresa»). Per ESO la licenza è: ESO pubblica immagini, filmati e testi sotto **CC BY 4.0** salvo diversa indicazione
+(<https://www.eso.org/public/outreach/copyright/>, letta durante lo sviluppo); i crediti vanno riportati con le parole esatte e i link
+attivi (nel pannello: «Crediti: …» e «Originale (ESO)»); le modifiche vanno indicate.
+
+| File (`public/media/`) | Titolo originale | Credito (testo esatto ESO) | Pagina | Durata | Dove compare |
+|---|---|---|---|---|---|
+| `eso1337a.mp4` | *The life cycle of a Sun-like star* | ESO/M. Kornmesser | <https://www.eso.org/public/videos/eso1337a/> | 32 s (testi in inglese nel filmato) | Sole |
+| `eso1919c.mp4` | *Artist's animation of the Sun becoming a red giant* | ESA/Hubble (M. Kornmesser & L. L. Christensen) | <https://www.eso.org/public/videos/eso1919c/> | 40 s | Sole |
+| `eso1626c.mp4` | *The protoplanetary disc around V883 Orionis (artist's impression)* | ALMA (ESO/NAOJ/NRAO)/L. Cieza/M. Kornmesser | <https://www.eso.org/public/videos/eso1626c/> | 30 s | tappa della linea del ghiaccio (2 Myr) |
+| `cs0025e.mp4` | *Artist's impression of a planet forming* | ESO/M.Kornmesser | <https://www.eso.org/public/videos/cs0025e/> | 18 s | tutti i pianeti |
+| `moon-impact.mp4` | *Animation of visualization of the formation of the Moon* (testo alternativo della pagina; file `moon-formation-ames-visualization-for-homepage.mp4`, 1280 × 720, 13 s) | «NASA (Ames Research Center)» (nostra formulazione prudente: la pagina **non riporta** un credito per questo file) | <https://science.nasa.gov/moon/formation/> | 13 s | Terra (primo filmato) |
+
+**Filmato NASA `moon-impact.mp4`: stato N (non verificato) su due punti, da chiudere prima di pubblicare.**
+1. *Licenza e credito.* Il file è su `science.nasa.gov` (scaricato da `…/wp-content/uploads/2023/06/moon-formation-ames-visualization-for-homepage.mp4`,
+   sha256 dell'originale `39ba0ca4…ef8ce`, 10,3 MB), ma la pagina lo usa come sfondo senza didascalia, credito o licenza. La politica d'uso dei
+   media NASA sta su `www.nasa.gov/nasa-brand-center/`, host non consentito: **non letta**. Che la visualizzazione sia opera di NASA con la Durham
+   University (J. Kegerreis) lo dice la stessa pagina per il filmato YouTube «New Supercomputer Simulation Sheds Light on Moon's Origin»
+   («A new NASA and Durham University simulation… the Moon may have formed in a matter of hours») e una ricerca web lo associa al codice
+   ARC-20221004-AAV3443 della libreria NASA; **che il file di sfondo sia lo stesso lavoro non è dimostrato**. Finché non lo è, il credito
+   mostrato è solo «NASA (Ames Research Center)», senza licenza, e il materiale di terzi (Durham) potrebbe richiedere un'attribuzione diversa.
+2. *Cosa mostra.* Un impatto fra un corpo e la Terra con grumi lanciati in orbita, uno cerchiato nell'ultimo tratto. La pagina NASA dice che
+   le teorie sulla formazione della Luna sono diverse («There are several theories»): il pannello lo scrive («È una delle ipotesi») e non
+   dichiara il parametro dell'impatto (massa, angolo, velocità), che la pagina non fornisce per questo file.
+
+**Modifiche fatte da noi** (dichiarate nel pannello): ricodifica H.264 640 × 360, CRF 30, **audio rimosso** (la colonna sonora è un
+materiale a parte con la propria attribuzione), nessun ritocco delle immagini. Peso totale ≈ 1,9 MB (1,6 MB ESO + 0,26 MB NASA), caricati solo quando
+si apre il pannello (`preload="none"`); entrano nella cache offline solo con «Prepara per l'offline» (da fare, sezione 7).
+
+**Non trovato / scartato.** Non esiste su ESO un filmato dell'impatto che forma la Luna né della formazione della Terra: per la Terra
+il pannello mostra prima la visualizzazione NASA dell'impatto, poi il filmato generico ESO di un pianeta che si forma. Un filmato **basato su dati** (il disco protoplanetario
+di Hubert Klahr, MPIA, in formato fulldome, <https://www.eso.org/public/videos/protoplanetary_klahr/>) pesa 133 MB, ha un credito di terzi
+(LWL-Planetarium Münster/Northdocks/Hubert Klahr/MPIA) di cui non è stata verificata la licenza: **scartato**. Il video completo NASA/Durham
+(YouTube, 1 min 51 s) e il file della libreria NASA (`images-assets.nasa.gov`, risponde AccessDenied senza la ricerca su `images-api.nasa.gov`,
+host non consentito) non sono stati usati.
+
+## 7. Da fare
+
+- Verificare su una fonte semiassi e masse dei pianeti e le curve di Mercurio, Venere, Saturno, Urano e Nettuno (N sopra).
+- Chiudere lo stato N del filmato NASA (sezione 6): leggere la politica d'uso NASA, confermare credito e licenza (e l'attribuzione a Durham/J. Kegerreis); se non si conferma, toglierlo da `bodyMedia.earth`.
+- Se si trova una licenza adatta, un filmato basato su dati per il disco protoplanetario.
+- «Prepara per l'offline»: precaricare nella cache anche i filmati.
 - Aggiungere qui ogni immagine nuova (Orione, Granchio, ecc.) con credito e licenza prima di pubblicarla.

@@ -7,6 +7,9 @@
  *   rottura b(s)     la mesh si rompe in particelle; la camera le attraversa
  *   m(s)             transizione: le stesse particelle si dispongono nella sfera del nucleo che sta per collassare
  *   t(s)             tempo fisico della simulazione (src/core/infall.ts), lineare in s fra sim.from e sim.to
+ *   s > sim.to       capitolo 2 (src/core/solar.ts): dal disco ai pianeti, tempo LOGARITMICO in s fino a solar.years;
+ *                    la velocità del tempo è continua con il capitolo 1 (C¹ in ln t) e sale dolcemente
+ *   tappe            istanti (in anni) in cui la riproduzione si ferma e aspetta un tocco: dati, non codice
  *
  * Nessuno stato nascosto: ogni funzione dipende solo da (config, origine, vista, s), quindi si
  * scorre avanti e indietro senza errori e «segui il relatore» sincronizza semplicemente s.
@@ -16,6 +19,7 @@
  */
 import type { CoreParams } from './infall';
 import { clamp, pchip, smooth01 } from './math';
+import type { SolarConfig } from './solar';
 
 export interface ViewSize { w: number; h: number; dpr: number }
 /** Inquadratura di OpenSeadragon: centro in px immagine, zoom in px CSS per px immagine. */
@@ -49,6 +53,21 @@ export interface DiveConfig {
   breakDist: [number, number];
   /** Spostamento laterale (orbita) della camera, per vedere la parallasse. */
   lateral: { gain: number; phi: number; ramp: number };
+  /** Capitolo 2 (opzionale): dopo sim.to, dal disco ai pianeti. */
+  solar?: {
+    /** s e tempo (anni) alla fine del percorso */
+    to: number;
+    years: number;
+    /** durata (in s) in cui la velocità di ln t sale dal valore del capitolo 1 a quello di regime */
+    ramp: number;
+    config: SolarConfig;
+    /** didascalie per tappa: dalla prima t (anni) in cui valgono (continua l'elenco di sim.stages) */
+    stages: { from: number; key: SimStage }[];
+    /** fotogrammi chiave della camera, come sim.frame */
+    frame: { s: number; half: number }[];
+  };
+  /** Tappe: la riproduzione automatica si ferma a questi tempi (anni). La prima in coda a sim.years chiude il capitolo 1. */
+  stops: { years: number; key: StopKey }[];
   /** Transizione simulata: da s = morph.from (nube-ricostruzione) a s = morph.to (nucleo sferico a t = 0). */
   morph: { from: number; to: number };
   /** La simulazione fisica: t = 0 a s = sim.from, t = sim.years a s = sim.to (lineare in s). */
@@ -66,10 +85,12 @@ export interface DiveConfig {
   };
 }
 
-export type SimStage = 'infall' | 'spin' | 'disk';
+export type SimStage = 'infall' | 'spin' | 'disk' | 'settle' | 'ice' | 'giants' | 'gasgone' | 'rocky' | 'star' | 'final';
+/** Chiave dei testi di una tappa (i18n.stops) */
+export type StopKey = 'planets' | 'ice' | 'gasgone' | 'star' | 'final';
 
-export type Phase = 'photo' | 'volume' | 'crossing' | 'morph' | 'sim';
-export type LabelKey = 'photo' | 'reconstruction' | 'simulation';
+export type Phase = 'photo' | 'volume' | 'crossing' | 'morph' | 'sim' | 'solar';
+export type LabelKey = 'photo' | 'reconstruction' | 'simulation' | 'schematic';
 
 export interface CameraState {
   /** posizione e punto guardato nel mondo 3D */
@@ -97,8 +118,14 @@ export interface Dive {
   breakAt(s: number): number;
   /** progresso della transizione nube → nucleo, 0 → 1 (lineare in s; l'easing lo applica lo shader per particella) */
   morphAt(s: number): number;
-  /** tempo fisico trascorso in anni (0 prima della simulazione) */
+  /** tempo fisico trascorso in anni (0 prima della simulazione); lineare nel capitolo 1, logaritmico (C¹) nel capitolo 2 */
   yearsAt(s: number): number;
+  /** inversa di yearsAt per t ≥ 0: s a cui il tempo fisico vale t anni */
+  sAtYears(t: number): number;
+  /** le tappe, in ordine di s */
+  readonly stops: readonly { s: number; years: number; key: StopKey }[];
+  /** prima tappa con s > dopo (s = Infinity se non ce ne sono) */
+  nextStop(after: number): { s: number; years: number; key: StopKey } | null;
   /** tappa fisica corrente (per le didascalie); null fuori dalla simulazione */
   stageAt(s: number): SimStage | null;
   /** semi estensione inquadrata (px del mondo): distanza × min(tan metà campo orizzontale, verticale) */
@@ -188,7 +215,7 @@ export function makeDive(cfg: DiveConfig, origin: OriginViewport, view: ViewSize
       dUdir0: [0, 1, 2].map((k) => (uDir[k] - q[k] / Dm) / h) as [number, number, number],
     };
   })();
-  const keys = cfg.sim.frame;
+  const keys = [...cfg.sim.frame, ...(cfg.solar?.frame ?? [])];
   const lnHalf = pchip([cfg.morph.from, ...keys.map((k) => k.s)], [Math.log(D0 * minTan), ...keys.map((k) => Math.log(k.half))], dLnD0);
   const distAfter = (s: number): number => Math.exp(lnHalf(s)) / minTan;
   const halfExtentAt = (s: number): number => (s <= cfg.morph.from ? D0 * minTan : Math.exp(lnHalf(s)));
@@ -214,23 +241,47 @@ export function makeDive(cfg: DiveConfig, origin: OriginViewport, view: ViewSize
   const breakAt = (s: number): number => smooth01((s - sB0) / (sB1 - sB0));
   const morphAt = (s: number): number => clamp((s - cfg.morph.from) / (cfg.morph.to - cfg.morph.from));
   const simU = (s: number): number => clamp((s - cfg.sim.from) / (cfg.sim.to - cfg.sim.from));
-  const yearsAt = (s: number): number => cfg.sim.years * simU(s);
+  // ---- tempo fisico. Capitolo 1: lineare in s. Capitolo 2: ln(t/t1) = r0·u + (r1 − r0)·H(u), u = s − sim.to, dove
+  //      r0 = 1/(sim.to − sim.from) è la velocità di ln t alla fine del capitolo 1 (continuità C¹ del tempo, della
+  //      rotazione mostrata e dell'orologio) e r1 si ricava imponendo ln(solar.years/t1) a u = U. H è la stessa rampa morbida di G.
+  const sol = cfg.solar;
+  const U = sol ? sol.to - cfg.sim.to : 0;
+  const ramp = sol ? Math.min(sol.ramp, U) : 1;
+  const rate0 = 1 / (cfg.sim.to - cfg.sim.from);
+  const Lall = sol ? Math.log(sol.years / cfg.sim.years) : 0;
+  const Hfun = (u: number): number => (u <= 0 ? 0 : u <= ramp ? ramp * ((u / ramp) ** 3 - 0.5 * (u / ramp) ** 4) : ramp / 2 + (u - ramp));
+  const rate1 = sol ? rate0 + (Lall - rate0 * U) / Hfun(U) : rate0;
+  const lnRatio = (u: number): number => rate0 * u + (rate1 - rate0) * Hfun(u);
+  const yearsAt = (s: number): number =>
+    s <= cfg.sim.to || !sol ? cfg.sim.years * simU(s) : cfg.sim.years * Math.exp(lnRatio(Math.min(s, sol.to) - cfg.sim.to));
+  const sAtYears = (t: number): number => {
+    if (t <= cfg.sim.years || !sol) return cfg.sim.from + (cfg.sim.to - cfg.sim.from) * clamp(t / cfg.sim.years);
+    const target = Math.log(Math.min(t, sol.years) / cfg.sim.years);
+    let lo = 0, hi = U; // lnRatio è crescente: bisezione
+    for (let k = 0; k < 60; k++) { const mid = 0.5 * (lo + hi); if (lnRatio(mid) < target) lo = mid; else hi = mid; }
+    return cfg.sim.to + 0.5 * (lo + hi);
+  };
+  const sEnd = sol ? sol.to : cfg.sim.to;
+  const stopList = cfg.stops.map((st) => ({ s: sAtYears(st.years), years: st.years, key: st.key })).sort((a, b) => a.s - b.s);
+  const nextStop = (after: number) => stopList.find((st) => st.s > after + 1e-6) ?? null;
+  const allStages = [...cfg.sim.stages, ...(sol?.stages ?? [])];
   const stageAt = (s: number): SimStage | null => {
     if (s < cfg.sim.from) return null;
     const t = yearsAt(s);
-    let key = cfg.sim.stages[0].key;
-    for (const st of cfg.sim.stages) if (t >= st.from) key = st.key;
+    let key = allStages[0].key;
+    for (const st of allStages) if (t >= st.from) key = st.key;
     return key;
   };
   const phaseAt = (s: number): Phase =>
-    s < s1 ? 'photo' : s < sB0 ? 'volume' : s < cfg.morph.from ? 'crossing' : s < cfg.sim.from ? 'morph' : 'sim';
+    s < s1 ? 'photo' : s < sB0 ? 'volume' : s < cfg.morph.from ? 'crossing' : s < cfg.sim.from ? 'morph' : s <= cfg.sim.to ? 'sim' : 'solar';
   // La foto è «foto reale» fino all'istante del passaggio; la forma 3D e la transizione sono inventate;
-  // «simulazione» solo da t = 0, quando le particelle obbediscono a equazioni del moto.
-  const labelAt = (s: number): LabelKey => (s < s1 ? 'photo' : s < cfg.sim.from ? 'reconstruction' : 'simulation');
+  // «simulazione» solo da t = 0 a sim.to, quando le particelle obbediscono a equazioni del moto; dopo, il modello è schematico.
+  const labelAt = (s: number): LabelKey =>
+    s < s1 ? 'photo' : s < cfg.sim.from ? 'reconstruction' : s <= cfg.sim.to ? 'simulation' : 'schematic';
 
   return {
-    cfg, view, zoomLimit, sStart, sEnd: cfg.sim.to,
-    viewportAt, cameraAt, cameraZ, breakAt, morphAt, yearsAt, stageAt, halfExtentAt, phaseAt, labelAt, sAtCameraZ, toWorld, viewDir: uDir,
+    cfg, view, zoomLimit, sStart, sEnd,
+    viewportAt, cameraAt, cameraZ, breakAt, morphAt, yearsAt, sAtYears, stops: stopList, nextStop, stageAt, halfExtentAt, phaseAt, labelAt, sAtCameraZ, toWorld, viewDir: uDir,
   };
 }
 

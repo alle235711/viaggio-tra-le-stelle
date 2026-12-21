@@ -9,17 +9,25 @@
 import OpenSeadragon from 'openseadragon';
 import type { TierName } from '../core/cells';
 import { advance } from '../core/playhead';
-import { makeDive, type Dive, type LabelKey, type OriginViewport, type Phase, type SimStage } from '../core/dive';
+import { makeDive, type Dive, type LabelKey, type OriginViewport, type Phase, type SimStage, type StopKey } from '../core/dive';
 import type { DotDef, PathDef } from '../data/pilastri';
 import { buildCropCanvas, loadDziMeta } from './crop';
 import { loadDepth } from './depth';
-import { DiveScene } from './scene';
+import { DiveScene, type Anchor } from './scene';
 
 export interface Frame {
   s: number; sStart: number; sEnd: number;
   phase: Phase; label: LabelKey; years: number; stage: SimStage | null;
   mode: 'explore' | 'osd' | 'three';
   playing: boolean; ready: boolean; dotId: string | null;
+  /** s delle tappe (per i segni sul cursore) */
+  stopsS: readonly number[];
+  /** tappa a cui si è fermati (riproduzione in pausa esattamente su una tappa), altrimenti null */
+  atStop: { key: StopKey; years: number; last: boolean } | null;
+  /** corpi e linea del ghiaccio proiettati sullo schermo (solo nel capitolo 2) */
+  anchors: readonly Anchor[];
+  /** primo piano su un corpo (index 0..7 pianeti, SUN_INDEX il Sole) e quanto è avanzato 0..1 */
+  focus: { index: number; k: number; target: boolean } | null;
 }
 
 export interface ControllerOptions {
@@ -31,6 +39,10 @@ export interface ControllerOptions {
 const DPR_CAP: Record<TierName, number> = { low: 1.5, mid: 2, high: 3 };
 /** Velocità di riproduzione, in unità di s al secondo. */
 const RATE = 0.34;
+/** «Torna alla foto» scorre all'indietro più in fretta. */
+const REWIND = 3;
+/** Durata (s) dello zoom su un corpo. */
+const FOCUS_SECONDS = 1.1;
 
 export function detectTier(): TierName {
   const q = new URLSearchParams(location.search).get('tier');
@@ -57,6 +69,10 @@ export class DiveController {
   private forced: 'osd' | 'three' | null = null;
   private raf = 0;
   private last = 0;
+  /** primo piano: corpo desiderato (null = nessuno) e avanzamento corrente 0..1 */
+  private focusIndex: number | null = null;
+  private focusShown = -1;
+  private focusK = 0;
   private ro: ResizeObserver;
   private disposed = false;
 
@@ -173,6 +189,14 @@ export class DiveController {
     return this.scene && this.sceneFor === this.dot?.id ? this.dive.sEnd : this.dive.cfg.s1 - 1e-4;
   }
 
+  /** Zoom su un corpo (pianeti 0..7, SUN_INDEX = Sole) o ritorno alla vista d'insieme (null). */
+  focusBody(index: number | null): void {
+    if (index === null) this.focusIndex = null;
+    else { this.focusIndex = index; this.focusShown = index; }
+    this.last = 0;
+    this.emit();
+  }
+
   /** Unica porta d'ingresso allo stato visibile. */
   setS(s: number, opts?: { force?: 'osd' | 'three' | null }): void {
     if (!this.dive) return;
@@ -181,12 +205,16 @@ export class DiveController {
     this.applyS(this.s);
   }
 
-  play(dir: -1 | 1 = 1): void { if (this.dive) { this.dir = dir; this.last = 0; this.emit(); } }
+  play(dir: -1 | 1 = 1): void { if (this.dive) { this.dir = dir; this.last = 0; this.focusIndex = null; this.emit(); } }
   pause(): void { this.dir = 0; this.emit(); }
   toggle(): void {
     if (!this.dive) return;
     if (this.dir !== 0) this.pause();
-    else this.play(this.s >= this.dive.sEnd - 1e-6 ? -1 : 1);
+    else if (this.s >= this.dive.sEnd - 1e-6) {
+      // a fine percorso «Rivedi» riporta alla prima tappa (inizio del capitolo dei pianeti), in pausa
+      this.focusIndex = null;
+      this.setS(this.dive.stops[0]?.s ?? this.dive.sStart);
+    } else this.play(1);
   }
   /** «Torna alla foto»: riavvolge fino all'inquadratura di partenza. */
   rewind(): void { if (this.dive) this.play(-1); }
@@ -196,7 +224,7 @@ export class DiveController {
     if (!d) return;
     const mode = this.forced ?? (s < d.cfg.s1 ? 'osd' : 'three');
     if (mode === 'three' && this.scene) {
-      this.scene.render(d, s);
+      this.scene.render(d, s, this.focusK > 0 ? { index: this.focusShown, k: this.focusK } : null);
       this.canvas.style.visibility = 'visible';
       this.osdEl.style.visibility = 'hidden';
     } else {
@@ -223,23 +251,36 @@ export class DiveController {
   private loop(t: number): void {
     if (this.disposed) return;
     const d = this.dive;
-    if (d && this.dir !== 0) {
+    if (d) {
       const dt = this.last ? Math.min((t - this.last) / 1000, 0.1) : 0;
       this.last = t;
-      const r = advance({ s: this.s, dir: this.dir }, dt, RATE, { sStart: d.sStart, sEnd: d.sEnd, lim: this.sLimit() });
-      this.dir = r.dir;
-      if (r.ended) {
-        // tornati all'inquadratura di partenza: si rimette l'origine e si restituisce il controllo
-        const o = this.origin!;
-        const W = this.path.photo.width;
-        const cw = this.viewer.viewport.getContainerSize().x;
-        this.viewer.viewport.zoomTo((o.zoom * W) / cw, undefined, true);
-        this.viewer.viewport.panTo(new OpenSeadragon.Point(o.cx / W, o.cy / W), true);
-        this.endDive();
-      } else {
-        this.s = r.s;
-        this.applyS(r.s);
+      // primo piano: avvicinamento e ritorno animati nel tempo reale (non fanno parte del percorso)
+      const want = this.focusIndex === null ? 0 : 1;
+      let moved = false;
+      if (this.focusK !== want) {
+        const step = dt / FOCUS_SECONDS;
+        this.focusK = want > this.focusK ? Math.min(want, this.focusK + step) : Math.max(want, this.focusK - step);
+        moved = true;
       }
+      if (this.dir !== 0) {
+        const stop = d.nextStop(this.s);
+        const r = advance({ s: this.s, dir: this.dir }, dt, RATE * (this.dir < 0 ? REWIND : 1), { sStart: d.sStart, sEnd: d.sEnd, lim: Math.min(this.sLimit(), stop ? stop.s : Infinity) });
+        this.dir = r.dir;
+        if (r.ended) {
+          // tornati all'inquadratura di partenza: si rimette l'origine e si restituisce il controllo
+          const o = this.origin!;
+          const W = this.path.photo.width;
+          const cw = this.viewer.viewport.getContainerSize().x;
+          this.viewer.viewport.zoomTo((o.zoom * W) / cw, undefined, true);
+          this.viewer.viewport.panTo(new OpenSeadragon.Point(o.cx / W, o.cy / W), true);
+          this.endDive();
+        } else {
+          this.s = r.s;
+          // arrivati a una tappa: la riproduzione si ferma e aspetta un tocco
+          if (this.dir > 0 && stop && r.s >= stop.s - 1e-9) this.dir = 0;
+          this.applyS(r.s);
+        }
+      } else if (moved) this.applyS(this.s);
     } else this.last = 0;
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -257,6 +298,7 @@ export class DiveController {
 
   private emit(): void {
     const d = this.dive;
+    const stopAt = d && this.dir === 0 ? d.stops.find((st) => Math.abs(st.s - this.s) < 1e-6) : undefined;
     this.opts.onFrame({
       s: this.s,
       sStart: d?.sStart ?? 0,
@@ -269,6 +311,10 @@ export class DiveController {
       playing: this.dir !== 0,
       ready: this.ready,
       dotId: this.dot?.id ?? null,
+      stopsS: d ? d.stops.map((st) => st.s) : [],
+      atStop: stopAt ? { key: stopAt.key, years: stopAt.years, last: stopAt.s >= d!.sEnd - 1e-6 } : null,
+      anchors: d && this.scene && d.phaseAt(this.s) === 'solar' && this.sceneFor === this.dot?.id ? this.scene.anchors(d, this.s) : [],
+      focus: this.focusK > 0 || this.focusIndex !== null ? { index: this.focusShown, k: this.focusK, target: this.focusIndex !== null } : null,
     });
   }
 
