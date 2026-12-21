@@ -1,0 +1,10 @@
+{
+ "id": "testa-pilastro",
+ "cropX0": 6276,
+ "cropY0": 3876,
+ "cropSize": 2048,
+ "depthSize": 1024,
+ "inflateRadius": 330.0,
+ "imageWidth": 8423,
+ "imageHeight": 14589
+}
