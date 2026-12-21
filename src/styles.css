@@ -58,3 +58,59 @@ body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .sheet__body { max-width: 520px; background: #0d0e14; border: 1px solid rgba(243, 238, 230, 0.18); border-radius: 14px; padding: 22px 24px; }
 .sheet__body h2 { margin: 0 0 10px; font-family: var(--serif); font-weight: 500; font-size: 22px; }
 .sheet__body p { color: var(--ink-dim); font-size: 14px; line-height: 1.55; }
+
+/* tappe a tocco */
+.stop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.cta { font: inherit; font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: #1a1306; background: var(--amber); border: 0; border-radius: 999px; padding: 13px 24px; min-height: 48px; cursor: pointer; box-shadow: 0 0 0 0 rgba(232, 174, 92, 0.55); animation: invite 2.2s ease-out infinite; }
+.cta:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@keyframes invite { 0% { box-shadow: 0 0 0 0 rgba(232, 174, 92, 0.55); } 100% { box-shadow: 0 0 0 16px rgba(232, 174, 92, 0); } }
+.hint { margin: 8px 0 0; color: var(--amber); font-size: 14px; letter-spacing: 0.03em; }
+.scrubwrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.scrubwrap .scrub { width: 100%; }
+.tick { position: absolute; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; background: var(--amber); opacity: 0.8; pointer-events: none; border-radius: 1px; }
+
+/* sul disegno: linea del ghiaccio e bersagli invisibili sul Sole e sui pianeti */
+.ice { position: absolute; z-index: 4; transform: translate(-100%, -50%); padding-right: 16px; max-width: 120px; text-align: right; font-size: 11.5px; line-height: 1.3; letter-spacing: 0.05em; color: rgba(160, 205, 255, 0.95); text-shadow: 0 0 6px #000; pointer-events: none; }
+.hit { position: absolute; z-index: 6; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; touch-action: none; }
+.hit::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px solid rgba(232, 174, 92, 0.0); transition: border-color 0.2s; }
+.hit:hover::after, .hit:focus-visible::after { border-color: var(--amber); }
+.hit:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* pannello di un corpo: a fondo schermo in verticale, a destra in orizzontale */
+.panel { position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; max-height: 64%; overflow-y: auto; padding: 18px max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); background: linear-gradient(to top, rgba(7, 8, 12, 0.97) 82%, rgba(7, 8, 12, 0.88)); border-top: 1px solid rgba(243, 238, 230, 0.16); animation: slide 0.45s ease both; overscroll-behavior: contain; }
+.panel__title { margin: 0 0 6px; font-family: var(--serif); font-weight: 500; font-size: 26px; }
+.panel__text { margin: 0 0 14px; font-family: var(--serif); font-size: 17px; line-height: 1.4; max-width: 52ch; }
+.panel__close { margin-top: 6px; }
+@keyframes slide { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@media (min-aspect-ratio: 6/5) {
+  .panel { left: auto; top: 0; width: min(430px, 42vw); max-height: none; border-top: 0; border-left: 1px solid rgba(243, 238, 230, 0.16); background: rgba(7, 8, 12, 0.94); padding-top: max(18px, env(safe-area-inset-top)); animation-name: slide-x; }
+  @keyframes slide-x { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+}
+.clip { margin: 0 0 16px; }
+.clip__video { display: block; width: 100%; max-height: 38vh; background: #000; border-radius: 8px; }
+.clip figcaption { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+.clip__title { color: var(--ink); font-weight: 600; font-size: 14px; }
+.clip__badge { align-self: flex-start; font-size: 11.5px; letter-spacing: 0.04em; color: var(--amber); border: 1px solid rgba(232, 174, 92, 0.6); border-radius: 999px; padding: 2px 9px; margin: 2px 0; }
+.clip__credit a { color: var(--ink); }
+.clip__note { font-size: 12px; opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) { .cta { animation: none; } .panel { animation: none; } }
+
+.is-focus .hud--top .btn--ghost { visibility: hidden; }
+
+/* fotografia del corpo nel pannello e a schermo intero */
+.photo { margin: 0 0 14px; }
+.photo__open { position: relative; display: block; width: 100%; padding: 0; border: 1px solid rgba(243, 238, 230, 0.16); border-radius: 8px; background: #000; cursor: zoom-in; overflow: hidden; }
+.photo__open:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.photo__img { display: block; width: 100%; height: auto; max-height: 34vh; object-fit: contain; }
+.photo__zoom { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: rgba(7, 8, 12, 0.7); border: 1px solid rgba(243, 238, 230, 0.4); font-size: 18px; line-height: 1; }
+.photo figcaption { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+.clip__badge--webb, .clip__badge--other, .clip__badge--observation { color: var(--ink); border-color: rgba(243, 238, 230, 0.5); }
+.lightbox { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; background: #04050a; cursor: zoom-out; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); gap: 10px; }
+.lightbox__img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; }
+.lightbox__cap { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 760px; text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); cursor: default; }
+.lightbox__cap a { color: var(--ink); }
+
+/* rotazione del sistema col dito o col mouse */
+.is-orbit .stage { cursor: grab; }
+.is-orbit .stage:active { cursor: grabbing; }
+.reset { position: absolute; z-index: 7; left: max(14px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 46px); }
